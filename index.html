@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8">
+  <title>Visor Local 3D - Google Model Viewer</title>
+  <!-- Carrega el component oficial de Google -->
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, sans-serif;
+      background-color: #1e1e24;
+      color: white;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    #barra {
+      background: #2b2b33;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.4);
+      z-index: 10;
+    }
+    model-viewer {
+      width: 100%;
+      flex: 1;
+      background-color: #25252b;
+      --poster-color: transparent;
+    }
+    .info {
+      margin-left: auto;
+      font-size: 0.85em;
+      color: #aaa;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="barra">
+    <label for="selector"><strong>Tria la miniatura (.glb):</strong></label>
+    <input type="file" id="selector" accept=".glb,.gltf">
+    <label>
+      <input type="checkbox" id="rotacio" checked> Rotació automàtica
+    </label>
+    <span class="info">Clic esquerre: Rotar | Roda: Zoom | Clic dret: Desplaçar</span>
+  </div>
+
+  <!-- Component de Google -->
+  <model-viewer 
+    id="visor"
+    alt="Miniatura 3D"
+    camera-controls
+    auto-rotate
+    shadow-intensity="1.2"
+    exposure="1.0"
+    environment-image="neutral">
+  </model-viewer>
+
+  <script>
+    const selector = document.getElementById('selector');
+    const visor = document.getElementById('visor');
+    const rotacio = document.getElementById('rotacio');
+    let urlAnterior = null;
+
+    // Carrega l'arxiu local directament a la memòria del navegador
+    selector.addEventListener('change', (event) => {
+      const fitxer = event.target.files[0];
+      if (!fitxer) return;
+
+      if (urlAnterior) URL.revokeObjectURL(urlAnterior);
+      urlAnterior = URL.createObjectURL(fitxer);
+      visor.src = urlAnterior;
+    });
+
+    // Activa o desactiva la rotació automàtica
+    rotacio.addEventListener('change', () => {
+      visor.autoRotate = rotacio.checked;
+    });
+  </script>
+
+</body>
+</html>
