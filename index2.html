@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visor 3D - Galeria de Miniatures</title>
+    <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+    <style>
+        :root {
+            --bg-panel: #222222;
+            --border-color: #3a3a3a;
+            --accent: #3b82f6;
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+        }
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: #121212;
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+        header {
+            padding: 12px 16px;
+            background-color: var(--bg-panel);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 10;
+        }
+        .group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+        }
+        select, button, input[type="range"] {
+            font-family: inherit;
+            font-size: 0.9rem;
+        }
+        select, button {
+            padding: 7px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            background-color: #2f2f2f;
+            color: var(--text-main);
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s;
+        }
+        select:hover, button:hover {
+            background-color: #3b3b3b;
+            border-color: #555;
+        }
+        select {
+            min-width: 180px;
+            font-weight: 600;
+        }
+        .btn-icon {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-accent {
+            background-color: #1d4ed8;
+            border-color: #2563eb;
+        }
+        .btn-accent:hover {
+            background-color: #2563eb;
+        }
+        .color-dots {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .dot {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            border: 2px solid #555;
+            cursor: pointer;
+            padding: 0;
+        }
+        .dot.active {
+            border-color: var(--accent);
+            transform: scale(1.15);
+        }
+        .slider-wrap {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+        input[type="range"] {
+            width: 80px;
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+        .viewer-container {
+            position: relative;
+            flex-grow: 1;
+            width: 100%;
+            height: 100%;
+            background-color: #121212;
+            transition: background-color 0.3s;
+        }
+        .viewer-container.drag-over {
+            outline: 3px dashed var(--accent);
+            outline-offset: -10px;
+            background-color: #1e293b !important;
+        }
+        model-viewer {
+            width: 100%;
+            height: 100%;
+            --poster-color: transparent;
+        }
+        #arButton {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background-color: var(--accent);
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 999px;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        #arButton:hover {
+            background-color: #2563eb;
+        }
+        .controls-hint {
+            position: absolute;
+            bottom: 16px;
+            left: 16px;
+            font-size: 0.8rem;
+            color: rgba(255,255,255,0.5);
+            background: rgba(0,0,0,0.45);
+            padding: 5px 10px;
+            border-radius: 6px;
+            pointer-events: none;
+        }
+        @media (max-width: 768px) {
+            .controls-hint { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="group">
+            <label for="modelSelect"><strong>Miniatura:</strong></label>
+            <select id="modelSelect">
+                <option value="">Carregant miniatures...</option>
+            </select>
+            <button id="uploadGlbBtn" class="btn-icon btn-accent" title="Obrir un arxiu .glb o .gltf del teu ordinador">📂 Obrir local</button>
+            <input type="file" id="fileInput" accept=".glb,.gltf" style="display: none;">
+        </div>
+
+        <div class="group">
+            <div class="color-dots" title="Color de fons">
+                <span style="font-size: 0.85rem; color: var(--text-muted);">Fons:</span>
+                <button class="dot active" style="background: #121212;" data-bg="#121212" aria-label="Fons fosc"></button>
+                <button class="dot" style="background: #4b5563;" data-bg="#4b5563" aria-label="Fons gris"></button>
+                <button class="dot" style="background: #e5e7eb;" data-bg="#e5e7eb" aria-label="Fons clar"></button>
+                <button class="dot" style="background: #1e293b;" data-bg="#1e293b" aria-label="Fons blau fosc"></button>
+            </div>
+
+            <div class="slider-wrap" title="Intensitat de la llum">
+                <span>☀️ Llum:</span>
+                <input type="range" id="exposureSlider" min="0.4" max="2.0" step="0.1" value="1.0">
+            </div>
+        </div>
+
+        <div class="group">
+            <label style="cursor: pointer; font-size: 0.9rem; display: flex; align-items: center; gap: 4px;">
+                <input type="checkbox" id="autoRotate" checked> Girar
+            </label>
+
+            <button id="screenshotBtn" class="btn-icon" title="Descarregar imatge PNG">📸 Foto</button>
+            <button id="downloadGlbBtn" class="btn-icon" title="Descarregar arxiu 3D (.glb)">⬇️ GLB</button>
+            <button id="fullscreenBtn" class="btn-icon" title="Pantalla completa">⛶ Pantalla</button>
+        </div>
+    </header>
+
+    <div class="viewer-container" id="viewerContainer">
+        <model-viewer 
+            id="viewer"
+            src="" 
+            alt="Model 3D de miniatura" 
+            auto-rotate 
+            camera-controls 
+            shadow-intensity="1.2"
+            shadow-softness="0.8"
+            exposure="1.0"
+            ar
+            ar-modes="webxr scene-viewer quick-look"
+            ar-scale="auto">
+            
+            <button slot="ar-button" id="arButton">
+                📱 Veure a la taula (AR)
+            </button>
+        </model-viewer>
+
+        <div class="controls-hint">
+            Clic esquerre: Rotar · Roda: Zoom · Clic dret: Moure · Arrossega un .glb per obrir-lo
+        </div>
+    </div>
+
+    <script>
+        const USER = 'jmontal';
+        const REPO = 'minis';
+        const FOLDER = 'glb';
+        const BRANCH = 'main';
+
+        const select = document.getElementById('modelSelect');
+        const uploadGlbBtn = document.getElementById('uploadGlbBtn');
+        const fileInput = document.getElementById('fileInput');
+        const viewer = document.getElementById('viewer');
+        const container = document.getElementById('viewerContainer');
+        const autoRotate = document.getElementById('autoRotate');
+        const exposureSlider = document.getElementById('exposureSlider');
+        const screenshotBtn = document.getElementById('screenshotBtn');
+        const downloadGlbBtn = document.getElementById('downloadGlbBtn');
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+        const bgDots = document.querySelectorAll('.dot');
+
+        let localObjectUrls = [];
+
+        function formatName(filename) {
+            return filename
+                .replace(/\.(glb|gltf)$/i, '')
+                .replace(/[_-]/g, ' ')
+                .replace(/\b\w/g, l => l.toUpperCase());
+        }
+
+        async function loadModels() {
+            const apiUrl = `https://api.github.com/repos/${USER}/${REPO}/contents/${FOLDER}?ref=${BRANCH}`;
+            
+            try {
+                const response = await fetch(apiUrl);
+                if (!response.ok) throw new Error('Error de xarxa amb GitHub');
+                const files = await response.json();
+
+                const glbFiles = files.filter(file => file.name.toLowerCase().endsWith('.glb'));
+                select.innerHTML = '';
+
+                glbFiles.forEach(file => {
+                    const option = document.createElement('option');
+                    // Fem servir raw.githubusercontent.com per evitar el límit de mida (403) de jsDelivr
+                    option.value = `https://raw.githubusercontent.com/${USER}/${REPO}/${BRANCH}/${FOLDER}/${encodeURIComponent(file.name)}`;
+                    option.dataset.filename = file.name;
+                    option.textContent = formatName(file.name);
+                    select.appendChild(option);
+                });
+
+                if (glbFiles.length > 0) {
+                    viewer.src = select.options[0].value;
+                } else {
+                    select.innerHTML = '<option value="">Cap arxiu .glb trobat</option>';
+                }
+            } catch (error) {
+                console.error(error);
+                select.innerHTML = '<option value="">Error carregant de GitHub</option>';
+            }
+        }
+
+        function loadLocalFile(file) {
+            if (!file) return;
+            const validExt = /\.(glb|gltf)$/i.test(file.name);
+            if (!validExt) {
+                alert('Si us plau, selecciona un arxiu .glb o .gltf vàlid.');
+                return;
+            }
+
+            const blobUrl = URL.createObjectURL(file);
+            localObjectUrls.push(blobUrl);
+
+            let localGroup = document.getElementById('localOptGroup');
+            if (!localGroup) {
+                localGroup = document.createElement('optgroup');
+                localGroup.id = 'localOptGroup';
+                localGroup.label = 'Arxius locals carregats';
+                select.prepend(localGroup);
+            }
+
+            const option = document.createElement('option');
+            option.value = blobUrl;
+            option.dataset.filename = file.name;
+            option.textContent = `📁 ${formatName(file.name)}`;
+            localGroup.appendChild(option);
+
+            select.value = blobUrl;
+            viewer.src = blobUrl;
+        }
+
+        uploadGlbBtn.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                loadLocalFile(e.target.files[0]);
+                fileInput.value = '';
+            }
+        });
+
+        container.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            container.classList.add('drag-over');
+        });
+
+        container.addEventListener('dragleave', () => {
+            container.classList.remove('drag-over');
+        });
+
+        container.addEventListener('drop', (e) => {
+            e.preventDefault();
+            container.classList.remove('drag-over');
+            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                loadLocalFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        select.addEventListener('change', (e) => {
+            if (e.target.value) viewer.src = e.target.value;
+        });
+
+        bgDots.forEach(dot => {
+            dot.addEventListener('click', () => {
+                bgDots.forEach(d => d.classList.remove('active'));
+                dot.classList.add('active');
+                container.style.backgroundColor = dot.dataset.bg;
+            });
+        });
+
+        exposureSlider.addEventListener('input', (e) => {
+            viewer.exposure = parseFloat(e.target.value);
+        });
+
+        autoRotate.addEventListener('change', (e) => {
+            if (e.target.checked) {
+                viewer.setAttribute('auto-rotate', '');
+            } else {
+                viewer.removeAttribute('auto-rotate');
+            }
+        });
+
+        screenshotBtn.addEventListener('click', async () => {
+            const blob = await viewer.toBlob({ idealAspect: true });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const currentName = select.options[select.selectedIndex]?.text.replace(/^📁\s*/, '') || 'miniatura';
+            a.href = url;
+            a.download = `${currentName.toLowerCase().replace(/\s+/g, '_')}.png`;
+            a.click();
+            URL.revokeObjectURL(url);
+        });
+
+        downloadGlbBtn.addEventListener('click', async () => {
+            const currentOption = select.options[select.selectedIndex];
+            if (!currentOption || !currentOption.value) return;
+
+            const originalText = downloadGlbBtn.innerHTML;
+            downloadGlbBtn.innerHTML = '⏳ Baixant...';
+            downloadGlbBtn.disabled = true;
+
+            try {
+                const response = await fetch(currentOption.value);
+                if (!response.ok) throw new Error('Error descarregant el GLB');
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = currentOption.dataset.filename || 'miniatura.glb';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+            } catch (error) {
+                console.error(error);
+                alert('No s\'ha pogut descarregar l\'arxiu .glb');
+            } finally {
+                downloadGlbBtn.innerHTML = originalText;
+                downloadGlbBtn.disabled = false;
+            }
+        });
+
+        fullscreenBtn.addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => console.log(err));
+            } else {
+                document.exitFullscreen();
+            }
+        });
+
+        window.addEventListener('beforeunload', () => {
+            localObjectUrls.forEach(url => URL.revokeObjectURL(url));
+        });
+
+        loadModels();
+    </script>
+
+</body>
+</html>

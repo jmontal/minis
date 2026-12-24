@@ -1,85 +1,153 @@
 <!DOCTYPE html>
 <html lang="ca">
 <head>
-  <meta charset="UTF-8">
-  <title>Visor Local 3D - Google Model Viewer</title>
-  <!-- Carrega el component oficial de Google -->
-  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
-  <style>
-    body {
-      margin: 0;
-      font-family: system-ui, sans-serif;
-      background-color: #1e1e24;
-      color: white;
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
-    }
-    #barra {
-      background: #2b2b33;
-      padding: 12px 20px;
-      display: flex;
-      align-items: center;
-      gap: 15px;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.4);
-      z-index: 10;
-    }
-    model-viewer {
-      width: 100%;
-      flex: 1;
-      background-color: #25252b;
-      --poster-color: transparent;
-    }
-    .info {
-      margin-left: auto;
-      font-size: 0.85em;
-      color: #aaa;
-    }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visor 3D - Galeria de Miniatures</title>
+    <!-- Llibreria oficial de Google Model Viewer -->
+    <script type="module" src="https://googleapis.com"></script>
+    <style>
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: #1a1a1a;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        header {
+            padding: 15px 20px;
+            background-color: #252525;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+        }
+        select {
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid #444;
+            background-color: #333;
+            color: white;
+            font-size: 1rem;
+            cursor: pointer;
+            min-width: 200px;
+        }
+        model-viewer {
+            flex-grow: 1;
+            width: 100%;
+            background-color: #121212;
+        }
+        .controls-info {
+            font-size: 0.85rem;
+            color: #aaa;
+        }
+    </style>
 </head>
 <body>
 
-  <div id="barra">
-    <label for="selector"><strong>Tria la miniatura (.glb):</strong></label>
-    <input type="file" id="selector" accept=".glb,.gltf">
-    <label>
-      <input type="checkbox" id="rotacio" checked> Rotació automàtica
-    </label>
-    <span class="info">Clic esquerre: Rotar | Roda: Zoom | Clic dret: Desplaçar</span>
-  </div>
+    <header>
+        <div>
+            <label for="modelSelect"><strong>Miniatura:</strong></label>
+            <select id="modelSelect">
+                <option value="">Carregant miniatures...</option>
+            </select>
+        </div>
 
-  <!-- Component de Google -->
-  <model-viewer 
-    id="visor"
-    alt="Miniatura 3D"
-    camera-controls
-    auto-rotate
-    shadow-intensity="1.2"
-    exposure="1.0"
-    environment-image="neutral">
-  </model-viewer>
+        <div>
+            <label style="cursor: pointer;">
+                <input type="checkbox" id="autoRotate" checked> Rotació automàtica
+            </label>
+        </div>
 
-  <script>
-    const selector = document.getElementById('selector');
-    const visor = document.getElementById('visor');
-    const rotacio = document.getElementById('rotacio');
-    let urlAnterior = null;
+        <div class="controls-info">
+            Clic esquerre: Rotar | Roda: Zoom | Clic dret: Desplaçar
+        </div>
+    </header>
 
-    // Carrega l'arxiu local directament a la memòria del navegador
-    selector.addEventListener('change', (event) => {
-      const fitxer = event.target.files[0];
-      if (!fitxer) return;
+    <model-viewer 
+        id="viewer"
+        src="" 
+        alt="Model 3D" 
+        auto-rotate 
+        camera-controls 
+        shadow-intensity="1">
+    </model-viewer>
 
-      if (urlAnterior) URL.revokeObjectURL(urlAnterior);
-      urlAnterior = URL.createObjectURL(fitxer);
-      visor.src = urlAnterior;
-    });
+    <script>
+        const USER = 'jmontal';
+        const REPO = 'minis';
+        const FOLDER = 'glb';
+        const BRANCH = 'main';
 
-    // Activa o desactiva la rotació automàtica
-    rotacio.addEventListener('change', () => {
-      visor.autoRotate = rotacio.checked;
-    });
-  </script>
+        const select = document.getElementById('modelSelect');
+        const viewer = document.getElementById('viewer');
+        const autoRotate = document.getElementById('autoRotate');
+
+        // Formata el nom de l'arxiu (ex: "sr_neueta.glb" -> "Sr Neueta")
+        function formatName(filename) {
+            return filename
+                .replace(/\.glb$/i, '')
+                .replace(/[_-]/g, ' ')
+                .replace(/\b\w/g, l => l.toUpperCase());
+        }
+
+        // Llegeix el contingut de la carpeta via API de GitHub
+        async function loadModels() {
+            const apiUrl = `https://github.com{USER}/${REPO}/contents/${FOLDER}?ref=${BRANCH}`;
+            
+            try {
+                const response = await fetch(apiUrl);
+                const files = await response.json();
+
+                // Filtra només els arxius .glb
+                const glbFiles = files.filter(file => file.name.toLowerCase().endsWith('.glb'));
+
+                select.innerHTML = ''; // Neteja el missatge de càrrega
+
+                glbFiles.forEach(file => {
+                    const option = document.createElement('option');
+                    // Enllaç directe via CDN jsDelivr
+                    option.value = `https://jsdelivr.net{USER}/${REPO}@${BRANCH}/${FOLDER}/${file.name}`;
+                    option.textContent = formatName(file.name);
+                    select.appendChild(option);
+                });
+
+                // Carrega automàticament la primera miniatura de la llista
+                if (glbFiles.length > 0) {
+                    viewer.src = select.options[0].value;
+                } else {
+                    select.innerHTML = '<option value="">No s\'han trobat arxius .glb</option>';
+                }
+
+            } catch (error) {
+                console.error('Error carregant els models:', error);
+                select.innerHTML = '<option value="">Error al connectar amb GitHub</option>';
+            }
+        }
+
+        // Canvia el model en seleccionar una opció
+        select.addEventListener('change', (e) => {
+            if (e.target.value) {
+                viewer.src = e.target.value;
+            }
+        });
+
+        // Control de la rotació automàtica
+        autoRotate.addEventListener('change', (e) => {
+            if (e.target.checked) {
+                viewer.setAttribute('auto-rotate', '');
+            } else {
+                viewer.removeAttribute('auto-rotate');
+            }
+        });
+
+        // Inicia la càrrega en obrir la pàgina
+        loadModels();
+    </script>
 
 </body>
 </html>
