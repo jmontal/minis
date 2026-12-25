@@ -53,9 +53,6 @@
             flex: 1;
             justify-content: flex-end;
         }
-        .mobile-toggle-btn {
-            display: none;
-        }
         .sub-bar {
             padding: 7px 14px;
             background-color: var(--bg-subpanel);
@@ -70,6 +67,9 @@
         .sub-bar.disabled {
             opacity: 0.4;
             pointer-events: none;
+        }
+        body.pedestal-bar-hidden .sub-bar {
+            display: none !important;
         }
         .group {
             display: flex;
@@ -234,7 +234,6 @@
             pointer-events: none;
         }
 
-        /* Adaptació compacta per a mòbil: tot plegat per defecte */
         @media (max-width: 820px) {
             header {
                 padding: 8px 10px;
@@ -254,9 +253,6 @@
                 width: 100%;
                 text-overflow: ellipsis;
             }
-            .mobile-toggle-btn {
-                display: inline-flex;
-            }
             .secondary-controls {
                 display: none;
                 width: 100%;
@@ -274,7 +270,7 @@
             body.mobile-controls-open .secondary-controls {
                 display: flex;
             }
-            body.mobile-controls-open .sub-bar {
+            body.mobile-controls-open:not(.pedestal-bar-hidden) .sub-bar {
                 display: flex;
             }
             .controls-hint { display: none; }
@@ -291,7 +287,6 @@
 <body>
 
     <header>
-        <!-- Barra sempre visible: Selector GLB + Botó pujar + Desplegable d'opcions al mòbil -->
         <div class="primary-bar">
             <label for="modelSelect"><strong>Miniatura:</strong></label>
             <select id="modelSelect">
@@ -299,10 +294,9 @@
             </select>
             <button id="uploadGlbBtn" class="btn-icon btn-accent" title="Obrir un arxiu .glb o .gltf local">📂 GLB</button>
             <input type="file" id="fileInput" accept=".glb,.gltf" style="display: none;">
-            <button id="toggleMobileControlsBtn" class="btn-icon mobile-toggle-btn" aria-expanded="false" title="Mostra o amaga les opcions de peanya i fons">⚙️ Opcions ▾</button>
+            <button id="toggleControlsBtn" class="btn-icon" aria-expanded="true" title="Mostra o amaga les opcions">⚙️ Opcions ▾</button>
         </div>
 
-        <!-- Controls secundaris (plegats al mòbil per deixar pantalla lliure i veure el botó AR) -->
         <div class="secondary-controls" id="secondaryControls">
             <div class="group">
                 <label for="baseSelect"><strong>Base:</strong></label>
@@ -412,7 +406,6 @@
     </div>
 
     <div class="viewer-container" id="viewerContainer">
-        <!-- Missatge inicial mentre no hi ha cap miniatura seleccionada -->
         <div class="empty-state" id="emptyState">
             <div class="empty-state-box">
                 <h3>🎲 Tria una miniatura</h3>
@@ -472,7 +465,7 @@
         const fileInput = document.getElementById('fileInput');
         const uploadBgBtn = document.getElementById('uploadBgBtn');
         const bgFileInput = document.getElementById('bgFileInput');
-        const toggleMobileControlsBtn = document.getElementById('toggleMobileControlsBtn');
+        const toggleControlsBtn = document.getElementById('toggleControlsBtn');
         const emptyState = document.getElementById('emptyState');
 
         const pedestalControlsBar = document.getElementById('pedestalControlsBar');
@@ -508,18 +501,38 @@
         let currentBgImageObj = null;
         let rebuildTimeout = null;
 
-        // Desplegable d'opcions per a vista mòbil
-        toggleMobileControlsBtn.addEventListener('click', () => {
-            const isOpen = document.body.classList.toggle('mobile-controls-open');
-            toggleMobileControlsBtn.setAttribute('aria-expanded', String(isOpen));
-            toggleMobileControlsBtn.textContent = isOpen ? '⚙️ Tancar ▴' : '⚙️ Opcions ▾';
+        const mobileMediaQuery = window.matchMedia('(max-width: 820px)');
+
+        function syncToggleButtonUI() {
+            if (mobileMediaQuery.matches) {
+                const isOpen = document.body.classList.contains('mobile-controls-open');
+                toggleControlsBtn.setAttribute('aria-expanded', String(isOpen));
+                toggleControlsBtn.textContent = isOpen ? '⚙️ Tancar ▴' : '⚙️ Opcions ▾';
+                toggleControlsBtn.title = isOpen ? 'Amagar opcions de peanya i fons' : 'Mostrar opcions de peanya i fons';
+            } else {
+                const isHidden = document.body.classList.contains('pedestal-bar-hidden');
+                toggleControlsBtn.setAttribute('aria-expanded', String(!isHidden));
+                toggleControlsBtn.textContent = isHidden ? '⚙️ Peanya ▾' : '⚙️ Peanya ▴';
+                toggleControlsBtn.title = isHidden ? "Mostrar barra d'ajustos de la peanya" : "Amagar barra d'ajustos de la peanya";
+            }
+        }
+
+        toggleControlsBtn.addEventListener('click', () => {
+            if (mobileMediaQuery.matches) {
+                document.body.classList.toggle('mobile-controls-open');
+            } else {
+                document.body.classList.toggle('pedestal-bar-hidden');
+            }
+            syncToggleButtonUI();
         });
+
+        mobileMediaQuery.addEventListener('change', syncToggleButtonUI);
 
         function formatName(filename) {
             return filename
                 .replace(/\.(glb|gltf|jpg|jpeg|png|webp)$/i, '')
                 .replace(/[_-]/g, ' ')
-                .replace(/\b\w/g, l => l.toUpperCase());
+                .replace(/\w/g, l => l.toUpperCase());
         }
 
         function computeFeetCenterOffset(scene) {
@@ -957,7 +970,6 @@
                 const glbFiles = files.filter(file => file.name.toLowerCase().endsWith('.glb'));
                 select.innerHTML = '';
 
-                // Opció buida per defecte perquè no carregui cap model fins que es triï
                 const placeholderOpt = document.createElement('option');
                 placeholderOpt.value = '';
                 placeholderOpt.textContent = '— Selecciona una miniatura —';
@@ -1038,7 +1050,6 @@
                 localGroup = document.createElement('optgroup');
                 localGroup.id = 'localOptGroup';
                 localGroup.label = 'Arxius locals carregats';
-                // Inserim després de l'opció placeholder inicial
                 if (select.options.length > 0 && select.options[0].value === '') {
                     select.insertBefore(localGroup, select.options[0].nextSibling);
                 } else {
@@ -1244,7 +1255,7 @@
                 URL.revokeObjectURL(url);
             } catch (error) {
                 console.error(error);
-                alert('No s\'ha pogut descarregar l\'arxiu .glb');
+                alert("No s'ha pogut descarregar l'arxiu .glb");
             } finally {
                 downloadGlbBtn.innerHTML = originalText;
                 downloadGlbBtn.disabled = false;
@@ -1282,6 +1293,7 @@
             if (activeComposedUrl) URL.revokeObjectURL(activeComposedUrl);
         });
 
+        syncToggleButtonUI();
         applyBackground(bgSelect.value);
         updateActionButtonsState();
         loadModels();

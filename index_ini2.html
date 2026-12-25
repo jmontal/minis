@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Visor 3D - Galeria de Miniatures</title>
+    <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+    <style>
+        :root {
+            --bg-panel: #1f1f23;
+            --bg-subpanel: #18181b;
+            --border-color: #36363c;
+            --accent: #3b82f6;
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+        }
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: #121212;
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            height: 100dvh;
+            overflow: hidden;
+        }
+        header {
+            padding: 10px 14px;
+            background-color: var(--bg-panel);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 20;
+        }
+        .primary-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .secondary-controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            flex: 1;
+            justify-content: flex-end;
+        }
+        .mobile-toggle-btn {
+            display: none;
+        }
+        .sub-bar {
+            padding: 7px 14px;
+            background-color: var(--bg-subpanel);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px 14px;
+            align-items: center;
+            font-size: 0.83rem;
+            z-index: 19;
+        }
+        .sub-bar.disabled {
+            opacity: 0.4;
+            pointer-events: none;
+        }
+        .group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+        select, button, input[type="range"] {
+            font-family: inherit;
+            font-size: 0.86rem;
+        }
+        select, button {
+            padding: 6px 10px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            background-color: #2c2c32;
+            color: var(--text-main);
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s;
+        }
+        select:hover, button:hover {
+            background-color: #3a3a42;
+            border-color: #555;
+        }
+        select {
+            min-width: 150px;
+            font-weight: 600;
+        }
+        .btn-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+        .btn-sm {
+            padding: 4px 8px;
+            font-size: 0.79rem;
+        }
+        .btn-accent {
+            background-color: #1d4ed8;
+            border-color: #2563eb;
+        }
+        .btn-accent:hover {
+            background-color: #2563eb;
+        }
+        .btn-green {
+            background-color: #15803d;
+            border-color: #16a34a;
+        }
+        .btn-green:hover {
+            background-color: #16a34a;
+        }
+        .slider-wrap {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.82rem;
+            color: var(--text-muted);
+        }
+        .slider-wrap strong {
+            color: var(--text-main);
+            min-width: 38px;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+        input[type="range"] {
+            width: 75px;
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+        .divider {
+            width: 1px;
+            height: 18px;
+            background-color: var(--border-color);
+        }
+        .viewer-container {
+            position: relative;
+            flex-grow: 1;
+            width: 100%;
+            height: 100%;
+            background-color: #121212;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            transition: background-color 0.3s;
+            overflow: hidden;
+        }
+        .viewer-container.drag-over {
+            outline: 3px dashed var(--accent);
+            outline-offset: -10px;
+        }
+        model-viewer {
+            width: 100%;
+            height: 100%;
+            background-color: transparent;
+            --poster-color: transparent;
+        }
+        .empty-state {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 24px;
+            pointer-events: none;
+            color: var(--text-muted);
+            z-index: 5;
+        }
+        .empty-state.hidden {
+            display: none;
+        }
+        .empty-state-box {
+            background: rgba(24, 24, 27, 0.8);
+            border: 1px solid var(--border-color);
+            padding: 20px 26px;
+            border-radius: 12px;
+            max-width: 340px;
+            backdrop-filter: blur(6px);
+        }
+        .empty-state-box h3 {
+            margin: 0 0 8px 0;
+            color: var(--text-main);
+            font-size: 1.05rem;
+        }
+        .empty-state-box p {
+            margin: 0;
+            font-size: 0.86rem;
+            line-height: 1.4;
+        }
+        #arButton {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background-color: var(--accent);
+            color: white;
+            border: none;
+            padding: 11px 18px;
+            border-radius: 999px;
+            font-weight: 600;
+            font-size: 0.92rem;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            z-index: 15;
+        }
+        #arButton:hover {
+            background-color: #2563eb;
+        }
+        .controls-hint {
+            position: absolute;
+            bottom: 16px;
+            left: 16px;
+            font-size: 0.78rem;
+            color: rgba(255,255,255,0.75);
+            background: rgba(0,0,0,0.6);
+            padding: 5px 10px;
+            border-radius: 6px;
+            pointer-events: none;
+        }
+
+        /* Adaptació compacta per a mòbil: tot plegat per defecte */
+        @media (max-width: 820px) {
+            header {
+                padding: 8px 10px;
+                gap: 8px;
+            }
+            .primary-bar {
+                width: 100%;
+                flex-wrap: nowrap;
+                gap: 6px;
+            }
+            .primary-bar label {
+                display: none;
+            }
+            #modelSelect {
+                flex: 1;
+                min-width: 0;
+                width: 100%;
+                text-overflow: ellipsis;
+            }
+            .mobile-toggle-btn {
+                display: inline-flex;
+            }
+            .secondary-controls {
+                display: none;
+                width: 100%;
+                justify-content: flex-start;
+                padding-top: 8px;
+                border-top: 1px solid var(--border-color);
+            }
+            .sub-bar {
+                display: none;
+                padding: 8px 10px;
+                gap: 10px;
+                max-height: 36vh;
+                overflow-y: auto;
+            }
+            body.mobile-controls-open .secondary-controls {
+                display: flex;
+            }
+            body.mobile-controls-open .sub-bar {
+                display: flex;
+            }
+            .controls-hint { display: none; }
+            .divider { display: none; }
+            #arButton {
+                bottom: 16px;
+                right: 16px;
+                padding: 10px 15px;
+                font-size: 0.88rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <!-- Barra sempre visible: Selector GLB + Botó pujar + Desplegable d'opcions al mòbil -->
+        <div class="primary-bar">
+            <label for="modelSelect"><strong>Miniatura:</strong></label>
+            <select id="modelSelect">
+                <option value="">Carregant miniatures...</option>
+            </select>
+            <button id="uploadGlbBtn" class="btn-icon btn-accent" title="Obrir un arxiu .glb o .gltf local">📂 GLB</button>
+            <input type="file" id="fileInput" accept=".glb,.gltf" style="display: none;">
+            <button id="toggleMobileControlsBtn" class="btn-icon mobile-toggle-btn" aria-expanded="false" title="Mostra o amaga les opcions de peanya i fons">⚙️ Opcions ▾</button>
+        </div>
+
+        <!-- Controls secundaris (plegats al mòbil per deixar pantalla lliure i veure el botó AR) -->
+        <div class="secondary-controls" id="secondaryControls">
+            <div class="group">
+                <label for="baseSelect"><strong>Base:</strong></label>
+                <select id="baseSelect" title="Peanya 3D sota la miniatura">
+                    <option value="none">🚫 Sense base</option>
+                    <optgroup label="Clàssiques i Tauler">
+                        <option value="dark_pedestal" selected>⚫ Peanya negra (wargame)</option>
+                        <option value="square_base">⬛ Peanya quadrada (Old World)</option>
+                        <option value="hex_base">⬡ Peanya hexagonal (RPG)</option>
+                        <option value="grid">📐 Tauler quadriculat</option>
+                        <option value="marble">🏛️ Marbre blanc i daurat</option>
+                        <option value="wood">🪵 Fusta / Taverna</option>
+                    </optgroup>
+                    <optgroup label="Terrenys Naturals">
+                        <option value="grass">🌿 Gespa i prat</option>
+                        <option value="dirt">🍂 Terra i fang</option>
+                        <option value="sand">🏜️ Sorra del desert</option>
+                        <option value="snow">❄️ Neu i gel</option>
+                        <option value="water">🌊 Aigua / Riu</option>
+                    </optgroup>
+                    <optgroup label="Masmorres i Fantasia">
+                        <option value="stone">🪨 Llambordes de masmorra</option>
+                        <option value="lava">🌋 Roca volcànica i lava</option>
+                        <option value="scifi">⚙️ Xapa metàl·lica (Sci-Fi)</option>
+                    </optgroup>
+                </select>
+            </div>
+
+            <div class="group">
+                <label for="bgSelect"><strong>Fons:</strong></label>
+                <select id="bgSelect" title="Fons pla darrere de la miniatura">
+                    <option value="color:#121212">Fosc (Estudi)</option>
+                    <option value="color:#4b5563">Gris neutre</option>
+                    <option value="color:#e5e7eb">Clar (Blanc suau)</option>
+                    <option value="gradient:radial-gradient(circle at center, #2d3748 0%, #0f172a 100%)">Degradat blau fosc</option>
+                    <option value="gradient:radial-gradient(circle at center, #4a3525 0%, #1a120b 100%)">Degradat càlid / foc</option>
+                    <option value="gradient:radial-gradient(circle at center, #1e3a2f 0%, #091510 100%)">Degradat bosc</option>
+                </select>
+                <button id="uploadBgBtn" class="btn-icon" title="Carregar una imatge de fons (.jpg, .png, .webp)">🖼️ Foto fons</button>
+                <input type="file" id="bgFileInput" accept=".jpg,.jpeg,.png,.webp" style="display: none;">
+
+                <div class="slider-wrap" title="Intensitat de la llum">
+                    <span>☀️</span>
+                    <input type="range" id="exposureSlider" min="0.4" max="2.0" step="0.1" value="1.0">
+                </div>
+            </div>
+
+            <div class="group">
+                <label style="cursor: pointer; font-size: 0.86rem; display: flex; align-items: center; gap: 4px;">
+                    <input type="checkbox" id="autoRotate" checked> Girar
+                </label>
+
+                <button id="screenshotBtn" class="btn-icon" title="Descarregar imatge PNG amb el fons i la base actuals">📸 Foto</button>
+                <button id="downloadGlbBtn" class="btn-icon" title="Descarregar arxiu 3D (.glb) original sense la peanya">⬇️ GLB</button>
+                <button id="downloadGlbBaseBtn" class="btn-icon btn-green" title="Descarregar arxiu 3D (.glb) amb la peanya actual fusionada">⬇️ GLB + Base</button>
+                <button id="fullscreenBtn" class="btn-icon" title="Pantalla completa">⛶</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="sub-bar" id="pedestalControlsBar">
+        <span style="color: var(--text-main); font-weight: 600;">⚙️ Peanya:</span>
+        
+        <div class="slider-wrap" title="Diàmetre / amplada de la base">
+            <span>↔️ Ample:</span>
+            <input type="range" id="baseWidthSlider" min="0.4" max="2.2" step="0.02" value="1.0">
+            <strong id="baseWidthVal">1.00x</strong>
+        </div>
+
+        <div class="slider-wrap" title="Gruix / alçada del disc de la base (ajust fi)">
+            <span>↕️ Gruix:</span>
+            <input type="range" id="baseHeightSlider" min="0.2" max="2.0" step="0.02" value="1.0">
+            <strong id="baseHeightVal">1.00x</strong>
+        </div>
+
+        <div class="slider-wrap" title="Ajust fi vertical (puja o baixa la base respecte els peus)">
+            <span>🪜 Alçada:</span>
+            <input type="range" id="modelOffsetYSlider" min="-0.06" max="0.06" step="0.001" value="-0.004">
+            <strong id="modelOffsetYVal">-0.4%</strong>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="slider-wrap" title="Desplaça la peana esquerra/dreta (eix X)">
+            <span>⬅️➡️ X:</span>
+            <input type="range" id="baseOffsetXSlider" min="-0.5" max="0.5" step="0.01" value="0">
+            <strong id="baseOffsetXVal">0%</strong>
+        </div>
+
+        <div class="slider-wrap" title="Desplaça la peana endavant/endarrere (eix Z)">
+            <span>⬆️⬇️ Z:</span>
+            <input type="range" id="baseOffsetZSlider" min="-0.5" max="0.5" step="0.01" value="0">
+            <strong id="baseOffsetZVal">0%</strong>
+        </div>
+
+        <button id="autoCenterFeetBtn" class="btn-sm btn-accent" title="Calcula automàticament on toquen els peus a terra i hi centra la peana">🎯 Centrar als peus</button>
+
+        <div class="divider"></div>
+
+        <div class="slider-wrap" title="Gira la textura o orientació de la base">
+            <span>🔄 Rot:</span>
+            <input type="range" id="baseRotSlider" min="0" max="360" step="5" value="0">
+            <strong id="baseRotVal">0°</strong>
+        </div>
+
+        <button id="resetBaseBtn" class="btn-sm" title="Tornar als valors per defecte">↺ Restablir</button>
+    </div>
+
+    <div class="viewer-container" id="viewerContainer">
+        <!-- Missatge inicial mentre no hi ha cap miniatura seleccionada -->
+        <div class="empty-state" id="emptyState">
+            <div class="empty-state-box">
+                <h3>🎲 Tria una miniatura</h3>
+                <p>Selecciona un model al desplegable superior o prem <strong>📂 GLB</strong> per carregar-ne un del teu dispositiu.</p>
+            </div>
+        </div>
+
+        <model-viewer 
+            id="viewer"
+            src="" 
+            alt="Model 3D de miniatura" 
+            auto-rotate 
+            camera-controls 
+            shadow-intensity="1.3"
+            shadow-softness="0.75"
+            exposure="1.0"
+            ar
+            ar-modes="webxr scene-viewer quick-look"
+            ar-scale="auto">
+            
+            <button slot="ar-button" id="arButton">
+                📱 Veure a la taula (AR)
+            </button>
+        </model-viewer>
+
+        <div class="controls-hint">
+            Clic esquerre: Rotar · Roda: Zoom · Clic dret: Moure · Arrossega un .glb o imatge de fons
+        </div>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+        import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+
+        const USER = 'jmontal';
+        const REPO = 'minis';
+        const FOLDER_GLB = 'glb';
+        const FOLDER_FONS = 'fons';
+        const BRANCH = 'main';
+
+        const DEFAULT_OFFSET_Y = -0.004;
+
+        const select = document.getElementById('modelSelect');
+        const baseSelect = document.getElementById('baseSelect');
+        const bgSelect = document.getElementById('bgSelect');
+        const uploadGlbBtn = document.getElementById('uploadGlbBtn');
+        const fileInput = document.getElementById('fileInput');
+        const uploadBgBtn = document.getElementById('uploadBgBtn');
+        const bgFileInput = document.getElementById('bgFileInput');
+        const toggleMobileControlsBtn = document.getElementById('toggleMobileControlsBtn');
+        const emptyState = document.getElementById('emptyState');
+
+        const pedestalControlsBar = document.getElementById('pedestalControlsBar');
+        const baseWidthSlider = document.getElementById('baseWidthSlider');
+        const baseWidthVal = document.getElementById('baseWidthVal');
+        const baseHeightSlider = document.getElementById('baseHeightSlider');
+        const baseHeightVal = document.getElementById('baseHeightVal');
+        const modelOffsetYSlider = document.getElementById('modelOffsetYSlider');
+        const modelOffsetYVal = document.getElementById('modelOffsetYVal');
+        const baseOffsetXSlider = document.getElementById('baseOffsetXSlider');
+        const baseOffsetXVal = document.getElementById('baseOffsetXVal');
+        const baseOffsetZSlider = document.getElementById('baseOffsetZSlider');
+        const baseOffsetZVal = document.getElementById('baseOffsetZVal');
+        const autoCenterFeetBtn = document.getElementById('autoCenterFeetBtn');
+        const baseRotSlider = document.getElementById('baseRotSlider');
+        const baseRotVal = document.getElementById('baseRotVal');
+        const resetBaseBtn = document.getElementById('resetBaseBtn');
+
+        const viewer = document.getElementById('viewer');
+        const container = document.getElementById('viewerContainer');
+        const autoRotate = document.getElementById('autoRotate');
+        const exposureSlider = document.getElementById('exposureSlider');
+        const screenshotBtn = document.getElementById('screenshotBtn');
+        const downloadGlbBtn = document.getElementById('downloadGlbBtn');
+        const downloadGlbBaseBtn = document.getElementById('downloadGlbBaseBtn');
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+
+        let localObjectUrls = [];
+        let currentRawGlbUrl = '';
+        let cachedGltfScene = null;
+        let cachedFeetOffset = { x: 0, z: 0 };
+        let activeComposedUrl = null;
+        let currentBgImageObj = null;
+        let rebuildTimeout = null;
+
+        // Desplegable d'opcions per a vista mòbil
+        toggleMobileControlsBtn.addEventListener('click', () => {
+            const isOpen = document.body.classList.toggle('mobile-controls-open');
+            toggleMobileControlsBtn.setAttribute('aria-expanded', String(isOpen));
+            toggleMobileControlsBtn.textContent = isOpen ? '⚙️ Tancar ▴' : '⚙️ Opcions ▾';
+        });
+
+        function formatName(filename) {
+            return filename
+                .replace(/\.(glb|gltf|jpg|jpeg|png|webp)$/i, '')
+                .replace(/[_-]/g, ' ')
+                .replace(/\b\w/g, l => l.toUpperCase());
+        }
+
+        function computeFeetCenterOffset(scene) {
+            scene.updateMatrixWorld(true);
+            const box = new THREE.Box3().setFromObject(scene);
+            const size = new THREE.Vector3();
+            const center = new THREE.Vector3();
+            box.getSize(size);
+            box.getCenter(center);
+
+            if (size.y === 0) return { x: 0, z: 0 };
+
+            const footThresholdY = box.min.y + size.y * 0.12;
+            let minFootX = Infinity, maxFootX = -Infinity;
+            let minFootZ = Infinity, maxFootZ = -Infinity;
+            let foundVertices = 0;
+            const vertex = new THREE.Vector3();
+
+            scene.traverse((child) => {
+                if (child.isMesh && child.geometry && child.geometry.attributes.position) {
+                    const posAttr = child.geometry.attributes.position;
+                    for (let i = 0; i < posAttr.count; i++) {
+                        vertex.fromBufferAttribute(posAttr, i).applyMatrix4(child.matrixWorld);
+                        if (vertex.y <= footThresholdY) {
+                            if (vertex.x < minFootX) minFootX = vertex.x;
+                            if (vertex.x > maxFootX) maxFootX = vertex.x;
+                            if (vertex.z < minFootZ) minFootZ = vertex.z;
+                            if (vertex.z > maxFootZ) maxFootZ = vertex.z;
+                            foundVertices++;
+                        }
+                    }
+                }
+            });
+
+            if (foundVertices === 0) return { x: 0, z: 0 };
+
+            const feetCenterX = (minFootX + maxFootX) / 2;
+            const feetCenterZ = (minFootZ + maxFootZ) / 2;
+            const footprint = Math.max(size.x, size.z, size.y * 0.45);
+
+            return {
+                x: THREE.MathUtils.clamp((feetCenterX - center.x) / footprint, -0.5, 0.5),
+                z: THREE.MathUtils.clamp((feetCenterZ - center.z) / footprint, -0.5, 0.5)
+            };
+        }
+
+        function createGroundTexture(type) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            if (type === 'dark_pedestal' || type === 'square_base' || type === 'hex_base') {
+                ctx.fillStyle = '#1c1c21';
+                ctx.fillRect(0, 0, 512, 512);
+                for (let i = 0; i < 6000; i++) {
+                    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.18)';
+                    ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+                }
+                if (type === 'square_base') {
+                    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+                    ctx.lineWidth = 8;
+                    ctx.strokeRect(16, 16, 480, 480);
+                }
+            } else if (type === 'stone') {
+                ctx.fillStyle = '#5c5f66';
+                ctx.fillRect(0, 0, 512, 512);
+                for (let i = 0; i < 8000; i++) {
+                    const shade = 70 + Math.floor(Math.random() * 55);
+                    ctx.fillStyle = `rgb(${shade},${shade},${shade + 4})`;
+                    ctx.fillRect(Math.random() * 512, Math.random() * 512, 4, 4);
+                }
+                ctx.strokeStyle = '#373a40';
+                ctx.lineWidth = 4;
+                for (let y = 0; y < 512; y += 64) {
+                    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+                    const offset = (y / 64) % 2 === 0 ? 0 : 64;
+                    for (let x = offset; x < 512; x += 128) {
+                        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 64); ctx.stroke();
+                    }
+                }
+            } else if (type === 'grass') {
+                ctx.fillStyle = '#2d4c26';
+                ctx.fillRect(0, 0, 512, 512);
+                const greens = ['#385e2f', '#477239', '#233b1d', '#558242'];
+                for (let i = 0; i < 12000; i++) {
+                    ctx.fillStyle = greens[Math.floor(Math.random() * greens.length)];
+                    ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 6);
+                }
+                for (let i = 0; i < 45; i++) {
+                    ctx.fillStyle = Math.random() > 0.3 ? '#eab308' : '#f8fafc';
+                    ctx.beginPath();
+                    ctx.arc(Math.random() * 512, Math.random() * 512, 2.2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            } else if (type === 'dirt') {
+                ctx.fillStyle = '#4a3525';
+                ctx.fillRect(0, 0, 512, 512);
+                const browns = ['#3b281b', '#5c422e', '#6b4e37', '#2e1f14'];
+                for (let i = 0; i < 10000; i++) {
+                    ctx.fillStyle = browns[Math.floor(Math.random() * browns.length)];
+                    ctx.fillRect(Math.random() * 512, Math.random() * 512, 4, 4);
+                }
+                for (let i = 0; i < 90; i++) {
+                    ctx.fillStyle = '#78716c';
+                    ctx.beginPath();
+                    ctx.arc(Math.random() * 512, Math.random() * 512, 2 + Math.random() * 4, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            } else if (type === 'sand') {
+                ctx.fillStyle = '#d4b483';
+                ctx.fillRect(0, 0, 512, 512);
+                for (let y = 0; y < 512; y += 4) {
+                    const wave = Math.sin(y * 0.08) * 12;
+                    ctx.fillStyle = `rgb(${212 + wave}, ${180 + wave}, ${131 + wave * 0.7})`;
+                    ctx.fillRect(0, y, 512, 4);
+                }
+                for (let i = 0; i < 7000; i++) {
+                    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.14)' : 'rgba(120,85,40,0.14)';
+                    ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+                }
+            } else if (type === 'snow') {
+                ctx.fillStyle = '#e2e8f0';
+                ctx.fillRect(0, 0, 512, 512);
+                for (let i = 0; i < 9000; i++) {
+                    ctx.fillStyle = Math.random() > 0.4 ? '#ffffff' : '#cbd5e1';
+                    ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
+                }
+                ctx.fillStyle = 'rgba(147, 197, 253, 0.25)';
+                for (let i = 0; i < 18; i++) {
+                    ctx.beginPath();
+                    ctx.ellipse(Math.random() * 512, Math.random() * 512, 25 + Math.random() * 35, 15 + Math.random() * 20, Math.random(), 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            } else if (type === 'water') {
+                ctx.fillStyle = '#0c4a6e';
+                ctx.fillRect(0, 0, 512, 512);
+                for (let i = 0; i < 200; i++) {
+                    const x = Math.random() * 512;
+                    const y = Math.random() * 512;
+                    ctx.strokeStyle = 'rgba(125, 211, 252, 0.25)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(x, y, 10 + Math.random() * 25, 0, Math.PI);
+                    ctx.stroke();
+                }
+            } else if (type === 'lava') {
+                ctx.fillStyle = '#1c1917';
+                ctx.fillRect(0, 0, 512, 512);
+                ctx.lineCap = 'round';
+                for (let i = 0; i < 28; i++) {
+                    let x = Math.random() * 512;
+                    let y = Math.random() * 512;
+                    ctx.strokeStyle = '#ea580c';
+                    ctx.lineWidth = 6;
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    for (let s = 0; s < 5; s++) {
+                        x += (Math.random() - 0.5) * 90;
+                        y += (Math.random() - 0.5) * 90;
+                        ctx.lineTo(x, y);
+                    }
+                    ctx.stroke();
+                    ctx.strokeStyle = '#fde047';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+                for (let i = 0; i < 5000; i++) {
+                    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+                    ctx.fillRect(Math.random() * 512, Math.random() * 512, 4, 4);
+                }
+            } else if (type === 'marble') {
+                ctx.fillStyle = '#f1f5f9';
+                ctx.fillRect(0, 0, 512, 512);
+                for (let i = 0; i < 25; i++) {
+                    let x = Math.random() * 512;
+                    let y = 0;
+                    ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+                    ctx.lineWidth = 1 + Math.random() * 3;
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    while (y < 512) {
+                        y += 20;
+                        x += (Math.random() - 0.5) * 28;
+                        ctx.lineTo(x, y);
+                    }
+                    ctx.stroke();
+                }
+            } else if (type === 'scifi') {
+                ctx.fillStyle = '#334155';
+                ctx.fillRect(0, 0, 512, 512);
+                ctx.strokeStyle = '#1e293b';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(8, 8, 240, 240);
+                ctx.strokeRect(264, 8, 240, 240);
+                ctx.strokeRect(8, 264, 240, 240);
+                ctx.strokeRect(264, 264, 240, 240);
+                ctx.fillStyle = '#eab308';
+                ctx.fillRect(0, 488, 512, 24);
+                ctx.fillStyle = '#0f172a';
+                for (let x = -30; x < 540; x += 32) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, 488); ctx.lineTo(x + 16, 488);
+                    ctx.lineTo(x + 4, 512); ctx.lineTo(x - 12, 512);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+            } else if (type === 'wood') {
+                ctx.fillStyle = '#5c3a21';
+                ctx.fillRect(0, 0, 512, 512);
+                for (let y = 0; y < 512; y += 3) {
+                    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(30,15,5,0.2)' : 'rgba(130,85,45,0.15)';
+                    ctx.fillRect(0, y, 512, 2);
+                }
+                ctx.strokeStyle = '#2b190c';
+                ctx.lineWidth = 3;
+                for (let y = 0; y < 512; y += 85) {
+                    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+                }
+            } else if (type === 'grid') {
+                ctx.fillStyle = '#27272a';
+                ctx.fillRect(0, 0, 512, 512);
+                ctx.strokeStyle = '#52525b';
+                ctx.lineWidth = 3;
+                const step = 64;
+                for (let i = 0; i <= 512; i += step) {
+                    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+                }
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        }
+
+        function buildPedestalMesh(type, modelSize, modelCenter, minY) {
+            const widthFactor = parseFloat(baseWidthSlider.value);
+            const heightFactor = parseFloat(baseHeightSlider.value);
+            const offsetYPercent = parseFloat(modelOffsetYSlider.value);
+            const offsetXPercent = parseFloat(baseOffsetXSlider.value);
+            const offsetZPercent = parseFloat(baseOffsetZSlider.value);
+            const rotDegrees = parseFloat(baseRotSlider.value);
+
+            const footprint = Math.max(modelSize.x, modelSize.z, modelSize.y * 0.45);
+            const radius = (footprint * 0.62) * widthFactor;
+            const height = Math.max(modelSize.y * 0.04, (footprint * 0.62) * 0.10) * heightFactor;
+
+            const group = new THREE.Group();
+            group.name = 'CustomPedestal';
+            const topTex = createGroundTexture(type);
+
+            const rimColors = {
+                wood: 0x3b2313,
+                stone: 0x45484f,
+                marble: 0xb45309,
+                sand: 0x78350f,
+                snow: 0x64748b,
+                water: 0x075985,
+                lava: 0x292524,
+                scifi: 0x0f172a
+            };
+            const rimColor = rimColors[type] || 0x141417;
+
+            const sideMat = new THREE.MeshStandardMaterial({
+                color: rimColor,
+                roughness: type === 'marble' ? 0.3 : 0.55,
+                metalness: (type === 'marble' || type === 'scifi') ? 0.6 : 0.15
+            });
+            const topMat = new THREE.MeshStandardMaterial({
+                map: topTex,
+                roughness: (type === 'water' || type === 'marble') ? 0.15 : (type === 'grass' || type === 'snow' ? 0.9 : 0.65),
+                metalness: type === 'scifi' ? 0.45 : 0.05
+            });
+
+            let baseMesh;
+            if (type === 'square_base') {
+                const sideLen = radius * 1.75;
+                const geo = new THREE.BoxGeometry(sideLen, height, sideLen);
+                baseMesh = new THREE.Mesh(geo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
+            } else if (type === 'hex_base') {
+                const geo = new THREE.CylinderGeometry(radius * 1.02, radius * 1.06, height, 6);
+                baseMesh = new THREE.Mesh(geo, [sideMat, topMat, sideMat]);
+            } else {
+                const geo = new THREE.CylinderGeometry(radius * 0.96, radius, height, 64);
+                baseMesh = new THREE.Mesh(geo, [sideMat, topMat, sideMat]);
+            }
+
+            const yShift = modelSize.y * offsetYPercent;
+            const xShift = footprint * offsetXPercent;
+            const zShift = footprint * offsetZPercent;
+
+            baseMesh.position.set(
+                modelCenter.x + xShift,
+                (minY - height / 2) - yShift,
+                modelCenter.z + zShift
+            );
+            baseMesh.rotation.y = THREE.MathUtils.degToRad(rotDegrees);
+            group.add(baseMesh);
+
+            return group;
+        }
+
+        function updateActionButtonsState() {
+            const hasModel = Boolean(currentRawGlbUrl);
+            const hasBase = hasModel && baseSelect.value !== 'none';
+
+            pedestalControlsBar.classList.toggle('disabled', !hasBase);
+            emptyState.classList.toggle('hidden', hasModel);
+
+            screenshotBtn.disabled = !hasModel;
+            screenshotBtn.style.opacity = hasModel ? '1' : '0.45';
+
+            downloadGlbBtn.disabled = !hasModel;
+            downloadGlbBtn.style.opacity = hasModel ? '1' : '0.45';
+
+            downloadGlbBaseBtn.disabled = !hasBase;
+            downloadGlbBaseBtn.style.opacity = hasBase ? '1' : '0.45';
+            downloadGlbBaseBtn.title = hasBase
+                ? 'Descarregar arxiu 3D (.glb) amb la peanya actual fusionada'
+                : 'Selecciona una miniatura i una base per descarregar el GLB fusionat';
+        }
+
+        function clearCurrentModel() {
+            currentRawGlbUrl = '';
+            cachedGltfScene = null;
+            if (activeComposedUrl) {
+                URL.revokeObjectURL(activeComposedUrl);
+                activeComposedUrl = null;
+            }
+            viewer.src = '';
+            updateActionButtonsState();
+        }
+
+        function composeSceneFromCache() {
+            const baseType = baseSelect.value;
+            updateActionButtonsState();
+
+            if (!cachedGltfScene) return;
+
+            if (baseType === 'none') {
+                if (activeComposedUrl) {
+                    URL.revokeObjectURL(activeComposedUrl);
+                    activeComposedUrl = null;
+                }
+                viewer.src = currentRawGlbUrl;
+                return;
+            }
+
+            const sceneClone = cachedGltfScene.clone(true);
+            const box = new THREE.Box3().setFromObject(sceneClone);
+            const size = new THREE.Vector3();
+            const center = new THREE.Vector3();
+            box.getSize(size);
+            box.getCenter(center);
+
+            const pedestal = buildPedestalMesh(baseType, size, center, box.min.y);
+            sceneClone.add(pedestal);
+
+            const exporter = new GLTFExporter();
+            exporter.parse(sceneClone, (glbBuffer) => {
+                if (activeComposedUrl) {
+                    URL.revokeObjectURL(activeComposedUrl);
+                }
+                const blob = new Blob([glbBuffer], { type: 'model/gltf-binary' });
+                activeComposedUrl = URL.createObjectURL(blob);
+                viewer.src = activeComposedUrl;
+            }, (err) => {
+                console.error('Error generant la base 3D:', err);
+                viewer.src = currentRawGlbUrl;
+            }, { binary: true });
+        }
+
+        function scheduleRebuild() {
+            clearTimeout(rebuildTimeout);
+            rebuildTimeout = setTimeout(() => {
+                composeSceneFromCache();
+            }, 60);
+        }
+
+        function applyFeetAutoCenter() {
+            baseOffsetXSlider.value = cachedFeetOffset.x.toFixed(2);
+            baseOffsetXVal.textContent = `${Math.round(cachedFeetOffset.x * 100)}%`;
+            baseOffsetZSlider.value = cachedFeetOffset.z.toFixed(2);
+            baseOffsetZVal.textContent = `${Math.round(cachedFeetOffset.z * 100)}%`;
+        }
+
+        async function loadAndRenderModel(rawUrl) {
+            if (!rawUrl) {
+                clearCurrentModel();
+                return;
+            }
+            currentRawGlbUrl = rawUrl;
+            cachedGltfScene = null;
+            updateActionButtonsState();
+
+            const loader = new GLTFLoader();
+            loader.load(rawUrl, (gltf) => {
+                cachedGltfScene = gltf.scene;
+                cachedFeetOffset = computeFeetCenterOffset(cachedGltfScene);
+                applyFeetAutoCenter();
+                composeSceneFromCache();
+            }, undefined, (err) => {
+                console.error('Error carregant el GLB:', err);
+                viewer.src = rawUrl;
+            });
+        }
+
+        function applyBackground(val) {
+            currentBgImageObj = null;
+            container.style.backgroundImage = 'none';
+            container.style.backgroundColor = '#121212';
+
+            if (val.startsWith('color:')) {
+                container.style.backgroundColor = val.replace('color:', '');
+            } else if (val.startsWith('gradient:')) {
+                container.style.backgroundImage = val.replace('gradient:', '');
+            } else if (val.startsWith('img:')) {
+                const imgUrl = val.replace('img:', '');
+                container.style.backgroundImage = `url("${imgUrl}")`;
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => { currentBgImageObj = img; };
+                img.src = imgUrl;
+            }
+        }
+
+        async function loadModels() {
+            const apiUrl = `https://api.github.com/repos/${USER}/${REPO}/contents/${FOLDER_GLB}?ref=${BRANCH}`;
+            try {
+                const response = await fetch(apiUrl);
+                if (!response.ok) throw new Error('Error de xarxa amb GitHub');
+                const files = await response.json();
+
+                const glbFiles = files.filter(file => file.name.toLowerCase().endsWith('.glb'));
+                select.innerHTML = '';
+
+                // Opció buida per defecte perquè no carregui cap model fins que es triï
+                const placeholderOpt = document.createElement('option');
+                placeholderOpt.value = '';
+                placeholderOpt.textContent = '— Selecciona una miniatura —';
+                placeholderOpt.selected = true;
+                select.appendChild(placeholderOpt);
+
+                glbFiles.forEach(file => {
+                    const option = document.createElement('option');
+                    option.value = `https://raw.githubusercontent.com/${USER}/${REPO}/${BRANCH}/${FOLDER_GLB}/${encodeURIComponent(file.name)}`;
+                    option.dataset.filename = file.name;
+                    option.textContent = formatName(file.name);
+                    select.appendChild(option);
+                });
+
+                if (glbFiles.length === 0) {
+                    placeholderOpt.textContent = 'Cap arxiu .glb trobat';
+                }
+            } catch (error) {
+                console.error(error);
+                select.innerHTML = '<option value="">Error carregant de GitHub</option>';
+            } finally {
+                updateActionButtonsState();
+            }
+        }
+
+        async function loadGitHubBackgrounds() {
+            const apiUrl = `https://api.github.com/repos/${USER}/${REPO}/contents/${FOLDER_FONS}?ref=${BRANCH}`;
+            try {
+                const response = await fetch(apiUrl);
+                if (!response.ok) return;
+                const files = await response.json();
+                const imgFiles = files.filter(f => /\.(jpg|jpeg|png|webp)$/i.test(f.name));
+
+                if (imgFiles.length > 0) {
+                    const ghBgGroup = document.createElement('optgroup');
+                    ghBgGroup.label = 'Fons del repositori (GitHub)';
+                    imgFiles.forEach(file => {
+                        const option = document.createElement('option');
+                        const rawUrl = `https://raw.githubusercontent.com/${USER}/${REPO}/${BRANCH}/${FOLDER_FONS}/${encodeURIComponent(file.name)}`;
+                        option.value = `img:${rawUrl}`;
+                        option.textContent = `🖼️ ${formatName(file.name)}`;
+                        ghBgGroup.appendChild(option);
+                    });
+                    bgSelect.appendChild(ghBgGroup);
+                }
+            } catch (e) {}
+        }
+
+        function loadLocalBackground(file) {
+            if (!file) return;
+            const blobUrl = URL.createObjectURL(file);
+            localObjectUrls.push(blobUrl);
+
+            let customBgGroup = document.getElementById('customBgGroup');
+            if (!customBgGroup) {
+                customBgGroup = document.createElement('optgroup');
+                customBgGroup.id = 'customBgGroup';
+                customBgGroup.label = 'Els meus fons';
+                bgSelect.appendChild(customBgGroup);
+            }
+
+            const option = document.createElement('option');
+            option.value = `img:${blobUrl}`;
+            option.textContent = `🖼️ ${formatName(file.name)}`;
+            customBgGroup.appendChild(option);
+
+            bgSelect.value = option.value;
+            applyBackground(option.value);
+        }
+
+        function loadLocalFile(file) {
+            if (!file) return;
+            const blobUrl = URL.createObjectURL(file);
+            localObjectUrls.push(blobUrl);
+
+            let localGroup = document.getElementById('localOptGroup');
+            if (!localGroup) {
+                localGroup = document.createElement('optgroup');
+                localGroup.id = 'localOptGroup';
+                localGroup.label = 'Arxius locals carregats';
+                // Inserim després de l'opció placeholder inicial
+                if (select.options.length > 0 && select.options[0].value === '') {
+                    select.insertBefore(localGroup, select.options[0].nextSibling);
+                } else {
+                    select.prepend(localGroup);
+                }
+            }
+
+            const option = document.createElement('option');
+            option.value = blobUrl;
+            option.dataset.filename = file.name;
+            option.textContent = `📁 ${formatName(file.name)}`;
+            localGroup.appendChild(option);
+
+            select.value = blobUrl;
+            loadAndRenderModel(blobUrl);
+        }
+
+        baseWidthSlider.addEventListener('input', (e) => {
+            baseWidthVal.textContent = `${parseFloat(e.target.value).toFixed(2)}x`;
+            scheduleRebuild();
+        });
+
+        baseHeightSlider.addEventListener('input', (e) => {
+            baseHeightVal.textContent = `${parseFloat(e.target.value).toFixed(2)}x`;
+            scheduleRebuild();
+        });
+
+        modelOffsetYSlider.addEventListener('input', (e) => {
+            const pct = (parseFloat(e.target.value) * 100).toFixed(1);
+            modelOffsetYVal.textContent = `${parseFloat(pct) > 0 ? '+' : ''}${pct}%`;
+            scheduleRebuild();
+        });
+
+        baseOffsetXSlider.addEventListener('input', (e) => {
+            const pct = Math.round(parseFloat(e.target.value) * 100);
+            baseOffsetXVal.textContent = `${pct > 0 ? '+' : ''}${pct}%`;
+            scheduleRebuild();
+        });
+
+        baseOffsetZSlider.addEventListener('input', (e) => {
+            const pct = Math.round(parseFloat(e.target.value) * 100);
+            baseOffsetZVal.textContent = `${pct > 0 ? '+' : ''}${pct}%`;
+            scheduleRebuild();
+        });
+
+        autoCenterFeetBtn.addEventListener('click', () => {
+            applyFeetAutoCenter();
+            composeSceneFromCache();
+        });
+
+        baseRotSlider.addEventListener('input', (e) => {
+            baseRotVal.textContent = `${e.target.value}°`;
+            scheduleRebuild();
+        });
+
+        resetBaseBtn.addEventListener('click', () => {
+            baseWidthSlider.value = '1.0';
+            baseWidthVal.textContent = '1.00x';
+            baseHeightSlider.value = '1.0';
+            baseHeightVal.textContent = '1.00x';
+            modelOffsetYSlider.value = String(DEFAULT_OFFSET_Y);
+            modelOffsetYVal.textContent = '-0.4%';
+            baseRotSlider.value = '0';
+            baseRotVal.textContent = '0°';
+            applyFeetAutoCenter();
+            composeSceneFromCache();
+        });
+
+        select.addEventListener('change', (e) => {
+            loadAndRenderModel(e.target.value);
+        });
+
+        baseSelect.addEventListener('change', () => {
+            composeSceneFromCache();
+        });
+
+        bgSelect.addEventListener('change', (e) => {
+            applyBackground(e.target.value);
+        });
+
+        uploadGlbBtn.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                loadLocalFile(e.target.files[0]);
+                fileInput.value = '';
+            }
+        });
+
+        uploadBgBtn.addEventListener('click', () => bgFileInput.click());
+        bgFileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                loadLocalBackground(e.target.files[0]);
+                bgFileInput.value = '';
+            }
+        });
+
+        container.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            container.classList.add('drag-over');
+        });
+        container.addEventListener('dragleave', () => container.classList.remove('drag-over'));
+        container.addEventListener('drop', (e) => {
+            e.preventDefault();
+            container.classList.remove('drag-over');
+            const file = e.dataTransfer.files && e.dataTransfer.files[0];
+            if (!file) return;
+
+            if (/\.(glb|gltf)$/i.test(file.name)) {
+                loadLocalFile(file);
+            } else if (/\.(jpg|jpeg|png|webp)$/i.test(file.name)) {
+                loadLocalBackground(file);
+            }
+        });
+
+        exposureSlider.addEventListener('input', (e) => {
+            viewer.exposure = parseFloat(e.target.value);
+        });
+
+        autoRotate.addEventListener('change', (e) => {
+            if (e.target.checked) viewer.setAttribute('auto-rotate', '');
+            else viewer.removeAttribute('auto-rotate');
+        });
+
+        screenshotBtn.addEventListener('click', async () => {
+            if (!currentRawGlbUrl) return;
+            const modelBlob = await viewer.toBlob({ idealAspect: true });
+            const modelImg = new Image();
+            const modelUrl = URL.createObjectURL(modelBlob);
+
+            modelImg.onload = () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = modelImg.width;
+                canvas.height = modelImg.height;
+                const ctx = canvas.getContext('2d');
+
+                const bgVal = bgSelect.value;
+                if (bgVal.startsWith('color:')) {
+                    ctx.fillStyle = bgVal.replace('color:', '');
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                } else if (bgVal.startsWith('gradient:')) {
+                    const grad = ctx.createRadialGradient(
+                        canvas.width / 2, canvas.height / 2, canvas.width * 0.05,
+                        canvas.width / 2, canvas.height / 2, canvas.width * 0.7
+                    );
+                    if (bgVal.includes('#2d3748')) { grad.addColorStop(0, '#2d3748'); grad.addColorStop(1, '#0f172a'); }
+                    else if (bgVal.includes('#4a3525')) { grad.addColorStop(0, '#4a3525'); grad.addColorStop(1, '#1a120b'); }
+                    else { grad.addColorStop(0, '#1e3a2f'); grad.addColorStop(1, '#091510'); }
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                } else if (bgVal.startsWith('img:') && currentBgImageObj) {
+                    const imgRatio = currentBgImageObj.width / currentBgImageObj.height;
+                    const canvasRatio = canvas.width / canvas.height;
+                    let drawW, drawH, offsetX, offsetY;
+                    if (imgRatio > canvasRatio) {
+                        drawH = canvas.height;
+                        drawW = canvas.height * imgRatio;
+                        offsetX = (canvas.width - drawW) / 2;
+                        offsetY = 0;
+                    } else {
+                        drawW = canvas.width;
+                        drawH = canvas.width / imgRatio;
+                        offsetX = 0;
+                        offsetY = (canvas.height - drawH) / 2;
+                    }
+                    ctx.drawImage(currentBgImageObj, offsetX, offsetY, drawW, drawH);
+                }
+
+                ctx.drawImage(modelImg, 0, 0);
+                URL.revokeObjectURL(modelUrl);
+
+                canvas.toBlob((finalBlob) => {
+                    const finalUrl = URL.createObjectURL(finalBlob);
+                    const a = document.createElement('a');
+                    const currentName = select.options[select.selectedIndex]?.text.replace(/^📁\s*/, '') || 'miniatura';
+                    a.href = finalUrl;
+                    a.download = `${currentName.toLowerCase().replace(/\s+/g, '_')}.png`;
+                    a.click();
+                    URL.revokeObjectURL(finalUrl);
+                }, 'image/png');
+            };
+            modelImg.src = modelUrl;
+        });
+
+        downloadGlbBtn.addEventListener('click', async () => {
+            const currentOption = select.options[select.selectedIndex];
+            if (!currentOption || !currentOption.value) return;
+
+            const originalText = downloadGlbBtn.innerHTML;
+            downloadGlbBtn.innerHTML = '⏳...';
+            downloadGlbBtn.disabled = true;
+
+            try {
+                const response = await fetch(currentOption.value);
+                if (!response.ok) throw new Error('Error descarregant el GLB');
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = currentOption.dataset.filename || 'miniatura.glb';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+            } catch (error) {
+                console.error(error);
+                alert('No s\'ha pogut descarregar l\'arxiu .glb');
+            } finally {
+                downloadGlbBtn.innerHTML = originalText;
+                downloadGlbBtn.disabled = false;
+            }
+        });
+
+        downloadGlbBaseBtn.addEventListener('click', () => {
+            const currentOption = select.options[select.selectedIndex];
+            if (!currentOption || !currentOption.value) return;
+
+            if (baseSelect.value === 'none' || !activeComposedUrl) {
+                alert('Selecciona primer una base per poder-la fusionar al GLB.');
+                return;
+            }
+
+            const rawFilename = currentOption.dataset.filename || 'miniatura.glb';
+            const baseSlug = baseSelect.value;
+            const outName = rawFilename.replace(/\.(glb|gltf)$/i, `_${baseSlug}.glb`);
+
+            const a = document.createElement('a');
+            a.href = activeComposedUrl;
+            a.download = outName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+        });
+
+        fullscreenBtn.addEventListener('click', () => {
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+            else document.exitFullscreen();
+        });
+
+        window.addEventListener('beforeunload', () => {
+            localObjectUrls.forEach(url => URL.revokeObjectURL(url));
+            if (activeComposedUrl) URL.revokeObjectURL(activeComposedUrl);
+        });
+
+        applyBackground(bgSelect.value);
+        updateActionButtonsState();
+        loadModels();
+        loadGitHubBackgrounds();
+    </script>
+
+</body>
+</html>
