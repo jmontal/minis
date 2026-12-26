@@ -1,0 +1,1439 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Visor 3D - Galeria de Miniatures</title>
+    <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.4.0/model-viewer.min.js"></script>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.162.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.162.0/examples/jsm/"
+        }
+    }
+    </script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f1115;
+            color: #f3f4f6;
+            height: 100dvh;
+            width: 100vw;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* VISOR A PANTALLA COMPLETA */
+        #viewerContainer {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            transition: background 0.3s ease;
+        }
+        #viewerContainer.drag-over::after {
+            content: "Deixa anar el fitxer .GLB o imatge de fons aquí";
+            position: absolute;
+            inset: 16px;
+            border: 2px dashed #60a5fa;
+            border-radius: 16px;
+            background: rgba(15, 23, 42, 0.88);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            font-weight: 600;
+            color: #93c5fd;
+            z-index: 200;
+            pointer-events: none;
+            text-align: center;
+            padding: 20px;
+        }
+        model-viewer {
+            width: 100%;
+            height: 100%;
+            --poster-color: transparent;
+        }
+
+        /* ESTAT CENTRAL (BUIT I CÀRREGA) */
+        #emptyState {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            color: #9ca3af;
+            text-align: center;
+            padding: 24px;
+            z-index: 20;
+            background: rgba(15, 17, 21, 0.35);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            transition: opacity 0.25s ease;
+        }
+        #emptyState.hidden { display: none; }
+        #emptyState h2 { font-size: 18px; color: #f3f4f6; margin-bottom: 6px; }
+        #emptyState p { font-size: 13px; max-width: 300px; line-height: 1.4; }
+
+        .loader-spinner {
+            width: 44px;
+            height: 44px;
+            border: 3px solid rgba(96, 165, 250, 0.25);
+            border-top-color: #3b82f6;
+            border-radius: 50%;
+            animation: spin 0.85s linear infinite;
+            margin-bottom: 14px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* BARRA SUPERIOR FLOTANT MINIMALISTA */
+        .top-hud {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            right: 12px;
+            z-index: 50;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            justify-content: space-between;
+            pointer-events: none;
+        }
+        .hud-pill {
+            pointer-events: auto;
+            background: rgba(18, 20, 26, 0.82);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 12px;
+            padding: 6px 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.45);
+        }
+        .model-selector-pill {
+            flex: 1;
+            min-width: 0;
+            max-width: 420px;
+        }
+        #fixedModelTitle {
+            display: none;
+            font-size: 14px;
+            font-weight: 700;
+            color: #f3f4f6;
+            padding: 5px 8px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        select, button {
+            background: #232732;
+            color: #f3f4f6;
+            border: 1px solid #373e4d;
+            border-radius: 8px;
+            padding: 7px 10px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        select option, select optgroup {
+            background: #181b22;
+            color: #f3f4f6;
+        }
+        #modelSelect {
+            flex: 1;
+            min-width: 0;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            overflow: hidden;
+            font-weight: 600;
+            border: none;
+            background: transparent;
+            padding: 6px 4px;
+        }
+        button:hover:not(:disabled), button:active:not(:disabled) {
+            background: #2f3544;
+            border-color: rgba(96, 165, 250, 0.6);
+        }
+        button:disabled { opacity: 0.4; cursor: not-allowed; }
+        .icon-btn {
+            padding: 7px 10px;
+            font-size: 14px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+        .btn-accent {
+            background: #2563eb;
+            border-color: #3b82f6;
+            font-weight: 600;
+        }
+        .btn-accent:hover:not(:disabled) {
+            background: #1d4ed8;
+        }
+
+        /* BARRA INFERIOR FLOTANT D'ACCIONS RÀPIDES */
+        .bottom-hud {
+            position: absolute;
+            bottom: 16px;
+            left: 12px;
+            right: 12px;
+            z-index: 50;
+            display: flex;
+            justify-content: flex-start;
+            pointer-events: none;
+        }
+        @media (min-width: 640px) {
+            .bottom-hud {
+                justify-content: center;
+            }
+        }
+        .bottom-pill {
+            pointer-events: auto;
+            background: rgba(18, 20, 26, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 14px;
+            padding: 6px 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 6px 24px rgba(0,0,0,0.55);
+            max-width: calc(100% - 56px);
+            overflow-x: auto;
+        }
+        @media (min-width: 640px) {
+            .bottom-pill {
+                max-width: 100%;
+                padding: 6px 10px;
+                gap: 8px;
+            }
+        }
+        .bottom-pill::-webkit-scrollbar { display: none; }
+
+        /* CALAIX DESPLEGABLE */
+        .drawer-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.45);
+            z-index: 90;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+        }
+        .drawer-backdrop.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .bottom-drawer {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 100;
+            background: #161920;
+            border-top: 1px solid #2e3440;
+            border-radius: 20px 20px 0 0;
+            padding: 16px 18px 24px;
+            max-height: 82dvh;
+            overflow-y: auto;
+            transform: translateY(105%);
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+            box-shadow: 0 -10px 40px rgba(0,0,0,0.65);
+        }
+        .bottom-drawer.open {
+            transform: translateY(0);
+        }
+        @media (min-width: 640px) {
+            .bottom-drawer {
+                left: auto;
+                right: 16px;
+                bottom: 16px;
+                width: 390px;
+                border-radius: 16px;
+                border: 1px solid #2e3440;
+                transform: translateY(120%);
+            }
+        }
+        .drawer-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #262b36;
+        }
+        .drawer-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #f3f4f6;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .close-drawer {
+            background: #252a34;
+            border: none;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            padding: 0;
+            font-size: 15px;
+            color: #9ca3af;
+        }
+
+        /* PESTANYES DINS EL CALAIX */
+        .tabs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            background: #0f1115;
+            padding: 4px;
+            border-radius: 10px;
+            margin-bottom: 16px;
+        }
+        .tab-btn {
+            background: transparent;
+            border: none;
+            padding: 8px;
+            border-radius: 7px;
+            font-weight: 600;
+            color: #9ca3af;
+        }
+        .tab-btn.active {
+            background: #2563eb;
+            color: #fff;
+        }
+        .tab-panel { display: none; flex-direction: column; gap: 14px; }
+        .tab-panel.active { display: flex; }
+
+        /* CONTROLS INTERNS DEL CALAIX */
+        .field-group { display: flex; flex-direction: column; gap: 6px; }
+        .field-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #9ca3af;
+            display: flex;
+            justify-content: space-between;
+        }
+        .size-cards {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+        .size-card {
+            background: #1f242e;
+            border: 1.5px solid #2f3644;
+            border-radius: 10px;
+            padding: 10px 6px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        .size-card.active {
+            background: rgba(37, 99, 235, 0.18);
+            border-color: #3b82f6;
+        }
+        .size-card strong { font-size: 13px; color: #fff; }
+        .size-card span { font-size: 11px; color: #9ca3af; }
+
+        .shape-pills {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+        }
+        .shape-pill {
+            padding: 8px 4px;
+            font-size: 12px;
+            text-align: center;
+            background: #1f242e;
+            border: 1px solid #2f3644;
+        }
+        .shape-pill.active {
+            background: #2563eb;
+            border-color: #60a5fa;
+            font-weight: 600;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: #3b82f6;
+            height: 6px;
+            cursor: pointer;
+        }
+        .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .health-box {
+            background: #11141a;
+            border: 1px solid #2a303c;
+            border-radius: 10px;
+            padding: 10px 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 12px;
+        }
+        .btn-repair {
+            background: #d97706;
+            color: #fff;
+            border: none;
+            font-weight: 600;
+            padding: 6px 10px;
+        }
+        .btn-download-stl {
+            background: #10b981;
+            color: #052e16;
+            border: none;
+            font-weight: 700;
+            padding: 12px;
+            font-size: 14px;
+            border-radius: 10px;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn-download-glb {
+            background: #252a34;
+            color: #e5e7eb;
+            border: 1px solid #374151;
+            font-weight: 600;
+            padding: 10px;
+            font-size: 13px;
+            border-radius: 10px;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="top-hud">
+        <div class="hud-pill model-selector-pill" id="modelSelectorPill">
+            <span id="fixedModelTitle"></span>
+            <select id="modelSelect" aria-label="Selecciona miniatura">
+                <option value="">Carregant miniatures...</option>
+            </select>
+            <button id="uploadGlbBtn" class="icon-btn btn-accent" title="Carrega un GLB local">📂</button>
+            <input type="file" id="fileInput" accept=".glb,.gltf" multiple hidden>
+        </div>
+
+        <div class="hud-pill">
+            <button id="screenshotBtn" class="icon-btn" title="Captura foto PNG" disabled>📸</button>
+            <button id="fullscreenBtn" class="icon-btn" title="Pantalla completa">⛶</button>
+        </div>
+    </div>
+
+    <div id="viewerContainer">
+        <div id="emptyState">
+            <div id="loadingSpinner" class="loader-spinner" style="display:none;"></div>
+            <h2 id="centerTitle">🎲 Tria una miniatura</h2>
+            <p id="centerSubtitle">Selecciona un personatge al menú superior o puja un fitxer <strong>.GLB</strong> per veure'l en 3D.</p>
+        </div>
+        <model-viewer id="viewer" camera-controls auto-rotate ar shadow-intensity="1" exposure="1.05" interaction-prompt="none"></model-viewer>
+    </div>
+
+    <div class="bottom-hud">
+        <div class="bottom-pill">
+            <button id="openSceneTabBtn" class="icon-btn">🎨 Escena</button>
+            <button id="openPrintTabBtn" class="icon-btn">🖨️ Imprimir / Descarregar</button>
+        </div>
+    </div>
+
+    <div class="drawer-backdrop" id="drawerBackdrop"></div>
+    <div class="bottom-drawer" id="bottomDrawer">
+        <div class="drawer-header">
+            <div class="drawer-title">⚙️ Opcions de Miniatura</div>
+            <button class="close-drawer" id="closeDrawerBtn">✕</button>
+        </div>
+
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="scene">🎨 Escena i GLB</button>
+            <button class="tab-btn" data-tab="print">🖨️ Impressió 3D</button>
+        </div>
+
+        <div class="tab-panel active" id="panel-scene">
+            <div class="field-group">
+                <label class="field-label" for="bgSelect">Fons d'estudi</label>
+                <div style="display:flex;gap:6px;">
+                    <select id="bgSelect" style="flex:1;background:#232732;color:#f3f4f6;">
+                        <option value="gradient:radial-gradient(circle, #232733 0%, #0f1115 100%)">Estudi fosc (Per defecte)</option>
+                        <option value="color:#121212">Negre pur</option>
+                        <option value="color:#e5e7eb">Blanc estudi</option>
+                        <option value="gradient:radial-gradient(circle, #2d3748 0%, #0f172a 100%)">Nit blava</option>
+                        <option value="gradient:radial-gradient(circle, #4a3525 0%, #1a120b 100%)">Taverna càlida</option>
+                        <option value="gradient:radial-gradient(circle, #1e3a2f 0%, #091510 100%)">Bosc profund</option>
+                    </select>
+                    <button id="uploadBgBtn" class="icon-btn">🖼️ Foto</button>
+                    <input type="file" id="bgFileInput" accept="image/*" hidden>
+                </div>
+            </div>
+
+            <div class="row-2">
+                <div class="field-group">
+                    <label class="field-label">Il·luminació <span id="exposureVal">1.0</span></label>
+                    <input type="range" id="exposureSlider" min="0.3" max="2.2" step="0.05" value="1.05">
+                </div>
+                <div class="field-group" style="justify-content:center;">
+                    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:#e5e7eb;">
+                        <input type="checkbox" id="autoRotate" checked style="width:16px;height:16px;accent-color:#3b82f6;">
+                        Rotació automàtica
+                    </label>
+                </div>
+            </div>
+
+            <div class="field-group" style="margin-top:4px;">
+                <label class="field-label">Descarregar model 3D (.GLB)</label>
+                <div class="row-2">
+                    <button id="downloadGlbBtn" class="btn-download-glb" disabled>⬇ GLB Original</button>
+                    <button id="downloadGlbBaseBtn" class="btn-download-glb" disabled>⬇ GLB + Base</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="tab-panel" id="panel-print">
+            <div class="field-group">
+                <span class="field-label">1. Categoria de mida (Base fixa + Escala auto)</span>
+                <div class="size-cards" id="sizeCards">
+                    <button type="button" class="size-card" data-size="petita">
+                        <strong>Petit</strong>
+                        <span>Mini 25mm</span>
+                        <span>Base 25mm</span>
+                    </button>
+                    <button type="button" class="size-card active" data-size="mitjana">
+                        <strong>Mitjà</strong>
+                        <span>Mini 32mm</span>
+                        <span>Base 25mm</span>
+                    </button>
+                    <button type="button" class="size-card" data-size="gran">
+                        <strong>Gran</strong>
+                        <span>Mini 45mm</span>
+                        <span>Base 50mm</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="field-group">
+                <span class="field-label">2. Forma de peanya imprimible</span>
+                <div class="shape-pills" id="shapePills">
+                    <button type="button" class="shape-pill active" data-shape="round">⚫ Rodona</button>
+                    <button type="button" class="shape-pill" data-shape="square">⬛ Quadrada</button>
+                    <button type="button" class="shape-pill" data-shape="hex">⬡ Hex</button>
+                    <button type="button" class="shape-pill" data-shape="none">🚫 Cap</button>
+                </div>
+            </div>
+
+            <div class="field-group">
+                <label class="field-label">
+                    <span>3. Ajust fi d'alçada de la figura</span>
+                    <span id="customHeightLabel" style="color:#60a5fa;font-weight:700;">32 mm</span>
+                </label>
+                <input type="range" id="figureHeightSlider" min="15" max="80" step="1" value="32">
+            </div>
+
+            <div class="row-2">
+                <div class="field-group">
+                    <label class="field-label">Centrat X <span id="offsetXLabel">0%</span></label>
+                    <input type="range" id="baseOffsetXSlider" min="-0.4" max="0.4" step="0.01" value="0">
+                </div>
+                <div class="field-group">
+                    <label class="field-label">Centrat Z <span id="offsetZLabel">0%</span></label>
+                    <input type="range" id="baseOffsetZSlider" min="-0.4" max="0.4" step="0.01" value="0">
+                </div>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;">
+                <button type="button" id="autoCenterFeetBtn" style="font-size:12px;padding:5px 10px;">🎯 Re-centrar als peus</button>
+            </div>
+
+            <div class="health-box">
+                <span id="meshHealthBadge">Sense model carregat</span>
+                <button type="button" id="repairMeshBtn" class="btn-repair" disabled>🔧 Reparar</button>
+            </div>
+
+            <button type="button" id="downloadStlResinaBtn" class="btn-download-stl" disabled>
+                ⬇ Descarregar STL per a Resina (mm)
+            </button>
+        </div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+        import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+        import { STLExporter } from 'three/addons/exporters/STLExporter.js';
+        import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+
+        // =========================================================================
+        // CONFIGURACIÓ DEL REPOSITORI I MODEL FIX (MODE INDIVIDUAL)
+        // =========================================================================
+        const USER = 'jmontal';
+        const REPO = 'minis';
+        const BRANCH = 'main';
+        const FOLDER_GLB = 'glb';
+        const FOLDER_FONS = 'fons';
+
+        // Escriu aquí el nom de l'arxiu GLB per carregar-lo directament i bloquejar
+        // el selector (ex: 'pesol.glb'). Deixa-ho buit ('') per mostrar tota la galeria.
+        // També accepta el paràmetre per URL: index3.html?glb=pesol.glb
+        const FIXED_GLB_FILE = '';
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const ACTIVE_FIXED_FILE = (urlParams.get('glb') || FIXED_GLB_FILE || '').trim();
+        const IS_SINGLE_MODEL_MODE = ACTIVE_FIXED_FILE.length > 0;
+
+        const SIZE_PRESETS = {
+            petita:  { miniH: 25, baseD: 25, baseH: 2.5 },
+            mitjana: { miniH: 32, baseD: 25, baseH: 2.5 },
+            gran:    { miniH: 45, baseD: 50, baseH: 3.0 }
+        };
+
+        const viewer = document.getElementById('viewer');
+        const container = document.getElementById('viewerContainer');
+        const emptyState = document.getElementById('emptyState');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const centerTitle = document.getElementById('centerTitle');
+        const centerSubtitle = document.getElementById('centerSubtitle');
+        const modelSelectorPill = document.getElementById('modelSelectorPill');
+        const fixedModelTitle = document.getElementById('fixedModelTitle');
+        const select = document.getElementById('modelSelect');
+        const uploadGlbBtn = document.getElementById('uploadGlbBtn');
+        const fileInput = document.getElementById('fileInput');
+        const screenshotBtn = document.getElementById('screenshotBtn');
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+
+        const drawerBackdrop = document.getElementById('drawerBackdrop');
+        const bottomDrawer = document.getElementById('bottomDrawer');
+        const closeDrawerBtn = document.getElementById('closeDrawerBtn');
+        const openSceneTabBtn = document.getElementById('openSceneTabBtn');
+        const openPrintTabBtn = document.getElementById('openPrintTabBtn');
+        const tabBtns = document.querySelectorAll('.tab-btn');
+        const tabPanels = document.querySelectorAll('.tab-panel');
+
+        const bgSelect = document.getElementById('bgSelect');
+        const uploadBgBtn = document.getElementById('uploadBgBtn');
+        const bgFileInput = document.getElementById('bgFileInput');
+        const exposureSlider = document.getElementById('exposureSlider');
+        const exposureVal = document.getElementById('exposureVal');
+        const autoRotate = document.getElementById('autoRotate');
+        const downloadGlbBtn = document.getElementById('downloadGlbBtn');
+        const downloadGlbBaseBtn = document.getElementById('downloadGlbBaseBtn');
+
+        const sizeCards = document.querySelectorAll('.size-card');
+        const shapePills = document.querySelectorAll('.shape-pill');
+        const figureHeightSlider = document.getElementById('figureHeightSlider');
+        const customHeightLabel = document.getElementById('customHeightLabel');
+        const baseOffsetXSlider = document.getElementById('baseOffsetXSlider');
+        const offsetXLabel = document.getElementById('offsetXLabel');
+        const baseOffsetZSlider = document.getElementById('baseOffsetZSlider');
+        const offsetZLabel = document.getElementById('offsetZLabel');
+        const autoCenterFeetBtn = document.getElementById('autoCenterFeetBtn');
+        const meshHealthBadge = document.getElementById('meshHealthBadge');
+        const repairMeshBtn = document.getElementById('repairMeshBtn');
+        const downloadStlResinaBtn = document.getElementById('downloadStlResinaBtn');
+
+        let currentRawGlbUrl = '';
+        let currentFilename = '';
+        let cachedGltfScene = null;
+        let activeComposedUrl = null;
+        let cachedFeetOffset = { x: 0, z: 0 };
+        let rebuildTimeout = null;
+        let currentBgImageObj = null;
+        let isModelLoading = false;
+        const localObjectUrls = [];
+
+        let activeSizeKey = 'mitjana';
+        let activeBaseShape = 'round';
+        let targetMiniHeightMM = 32;
+
+        function openDrawer(tabName) {
+            tabBtns.forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+            tabPanels.forEach(p => p.classList.toggle('active', p.id === `panel-${tabName}`));
+            drawerBackdrop.classList.add('open');
+            bottomDrawer.classList.add('open');
+        }
+
+        function closeDrawer() {
+            drawerBackdrop.classList.remove('open');
+            bottomDrawer.classList.remove('open');
+        }
+
+        openSceneTabBtn.addEventListener('click', () => openDrawer('scene'));
+        openPrintTabBtn.addEventListener('click', () => openDrawer('print'));
+        closeDrawerBtn.addEventListener('click', closeDrawer);
+        drawerBackdrop.addEventListener('click', closeDrawer);
+
+        tabBtns.forEach(btn => {
+            btn.addEventListener('click', () => openDrawer(btn.dataset.tab));
+        });
+
+        function formatName(filename) {
+            return filename
+                .replace(/\.(glb|gltf|jpg|jpeg|png|webp)$/i, '')
+                .replace(/[_-]+/g, ' ')
+                .replace(/\w/g, l => l.toUpperCase());
+        }
+
+        function setCenterOverlay(mode, progressText = '') {
+            if (mode === 'empty') {
+                loadingSpinner.style.display = 'none';
+                centerTitle.textContent = '🎲 Tria una miniatura';
+                centerSubtitle.innerHTML = "Selecciona un personatge al menú superior o puja un fitxer <strong>.GLB</strong> per veure'l en 3D.";
+                emptyState.classList.remove('hidden');
+            } else if (mode === 'loading') {
+                loadingSpinner.style.display = 'block';
+                centerTitle.textContent = progressText || 'Carregant miniatura...';
+                centerSubtitle.textContent = 'Preparant geometria 3D i ajustant escala...';
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+            }
+        }
+
+        function analyzeAndRepairGeometry(geometry, doRepair = false) {
+            let geom = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+            geom = mergeVertices(geom, 1e-4);
+
+            const pos = geom.attributes.position;
+            const idx = geom.index;
+            if (!idx || !pos) return { geom, openEdges: 0 };
+
+            const halfEdges = new Map();
+            const addHalfEdge = (a, b) => {
+                const key = `${a}_${b}`;
+                halfEdges.set(key, (halfEdges.get(key) || 0) + 1);
+            };
+
+            for (let i = 0; i < idx.count; i += 3) {
+                const a = idx.getX(i);
+                const b = idx.getX(i + 1);
+                const c = idx.getX(i + 2);
+                addHalfEdge(a, b);
+                addHalfEdge(b, c);
+                addHalfEdge(c, a);
+            }
+
+            const boundaryNext = new Map();
+            let openCount = 0;
+
+            for (const [key, count] of halfEdges.entries()) {
+                const [aStr, bStr] = key.split('_');
+                const a = parseInt(aStr, 10);
+                const b = parseInt(bStr, 10);
+                const reverseKey = `${b}_${a}`;
+                const revCount = halfEdges.get(reverseKey) || 0;
+                if (count > revCount) {
+                    openCount++;
+                    if (!boundaryNext.has(b)) boundaryNext.set(b, []);
+                    boundaryNext.get(b).push(a);
+                }
+            }
+
+            if (!doRepair || openCount === 0) {
+                return { geom, openEdges: openCount };
+            }
+
+            const newIndices = Array.from(idx.array);
+            const newPositions = Array.from(pos.array);
+            const visited = new Set();
+
+            for (const [startNode, nextList] of boundaryNext.entries()) {
+                for (let nIdx = 0; nIdx < nextList.length; nIdx++) {
+                    const edgeId = `${startNode}->${nextList[nIdx]}`;
+                    if (visited.has(edgeId)) continue;
+
+                    const loop = [startNode];
+                    let curr = nextList[nIdx];
+                    visited.add(edgeId);
+
+                    let safety = 0;
+                    while (curr !== startNode && safety < 2500) {
+                        loop.push(curr);
+                        const candidates = boundaryNext.get(curr);
+                        if (!candidates || candidates.length === 0) break;
+                        let foundNext = null;
+                        for (const cand of candidates) {
+                            const candEdge = `${curr}->${cand}`;
+                            if (!visited.has(candEdge)) {
+                                visited.add(candEdge);
+                                foundNext = cand;
+                                break;
+                            }
+                        }
+                        if (foundNext === null) break;
+                        curr = foundNext;
+                        safety++;
+                    }
+
+                    if (loop.length >= 3) {
+                        let cx = 0, cy = 0, cz = 0;
+                        for (const vIdx of loop) {
+                            cx += newPositions[vIdx * 3];
+                            cy += newPositions[vIdx * 3 + 1];
+                            cz += newPositions[vIdx * 3 + 2];
+                        }
+                        cx /= loop.length;
+                        cy /= loop.length;
+                        cz /= loop.length;
+
+                        const centerIdx = newPositions.length / 3;
+                        newPositions.push(cx, cy, cz);
+
+                        for (let k = 0; k < loop.length; k++) {
+                            const v1 = loop[k];
+                            const v2 = loop[(k + 1) % loop.length];
+                            newIndices.push(v1, v2, centerIdx);
+                        }
+                    }
+                }
+            }
+
+            const repairedGeom = new THREE.BufferGeometry();
+            repairedGeom.setAttribute('position', new THREE.Float32BufferAttribute(newPositions, 3));
+            repairedGeom.setIndex(newIndices);
+            repairedGeom.computeVertexNormals();
+
+            const verify = analyzeAndRepairGeometry(repairedGeom, false);
+            return { geom: verify.geom, openEdges: verify.openEdges };
+        }
+
+        function checkMeshWatertight(rootObj) {
+            let totalOpen = 0;
+            rootObj.traverse((child) => {
+                if (child.isMesh && child.geometry) {
+                    const res = analyzeAndRepairGeometry(child.geometry, false);
+                    totalOpen += res.openEdges;
+                }
+            });
+            return totalOpen;
+        }
+
+        function repairCurrentModel() {
+            if (!cachedGltfScene) return;
+            repairMeshBtn.textContent = '⏳...';
+            repairMeshBtn.disabled = true;
+
+            setTimeout(() => {
+                cachedGltfScene.traverse((child) => {
+                    if (child.isMesh && child.geometry) {
+                        const res = analyzeAndRepairGeometry(child.geometry, true);
+                        child.geometry = res.geom;
+                    }
+                });
+                composeSceneFromCache();
+                repairMeshBtn.textContent = '🔧 Reparar';
+            }, 30);
+        }
+
+        function computeFeetCenterOffset(sceneObj) {
+            const box = new THREE.Box3().setFromObject(sceneObj);
+            const size = new THREE.Vector3();
+            const center = new THREE.Vector3();
+            box.getSize(size);
+            box.getCenter(center);
+
+            const footprint = Math.max(size.x, size.z, size.y * 0.45);
+            if (footprint <= 0) return { x: 0, z: 0 };
+
+            const feetThresholdY = box.min.y + size.y * 0.08;
+            let sumX = 0, sumZ = 0, count = 0;
+            const v = new THREE.Vector3();
+
+            sceneObj.traverse((child) => {
+                if (child.isMesh && child.geometry) {
+                    child.updateMatrixWorld(true);
+                    const pos = child.geometry.attributes.position;
+                    for (let i = 0; i < pos.count; i++) {
+                        v.fromBufferAttribute(pos, i).applyMatrix4(child.matrixWorld);
+                        if (v.y <= feetThresholdY) {
+                            sumX += v.x;
+                            sumZ += v.z;
+                            count++;
+                        }
+                    }
+                }
+            });
+
+            if (count === 0) return { x: 0, z: 0 };
+            return {
+                x: ((sumX / count) - center.x) / footprint,
+                z: ((sumZ / count) - center.z) / footprint
+            };
+        }
+
+        function buildScaledAssembly(sourceScene) {
+            const preset = SIZE_PRESETS[activeSizeKey];
+            const rootGroup = new THREE.Group();
+
+            const miniClone = sourceScene.clone(true);
+            const rawBox = new THREE.Box3().setFromObject(miniClone);
+            const rawSize = new THREE.Vector3();
+            const rawCenter = new THREE.Vector3();
+            rawBox.getSize(rawSize);
+            rawBox.getCenter(rawCenter);
+
+            const scaleToMM = rawSize.y > 0 ? (targetMiniHeightMM / rawSize.y) : 1;
+
+            miniClone.position.set(
+                -rawCenter.x * scaleToMM,
+                -rawBox.min.y * scaleToMM,
+                -rawCenter.z * scaleToMM
+            );
+            miniClone.scale.multiplyScalar(scaleToMM);
+
+            const miniWrapper = new THREE.Group();
+            miniWrapper.name = 'MiniatureMesh';
+            miniWrapper.add(miniClone);
+
+            const offsetX = parseFloat(baseOffsetXSlider.value) * preset.baseD;
+            const offsetZ = parseFloat(baseOffsetZSlider.value) * preset.baseD;
+            miniWrapper.position.set(-offsetX, 0, -offsetZ);
+            rootGroup.add(miniWrapper);
+
+            if (activeBaseShape !== 'none') {
+                const diamMM = preset.baseD;
+                const heightMM = preset.baseH;
+                const radiusMM = diamMM / 2;
+
+                const baseMat = new THREE.MeshStandardMaterial({
+                    color: 0x181a20,
+                    roughness: 0.48,
+                    metalness: 0.15
+                });
+
+                let baseGeo;
+                if (activeBaseShape === 'square') {
+                    baseGeo = new THREE.BoxGeometry(diamMM, heightMM, diamMM);
+                } else if (activeBaseShape === 'hex') {
+                    baseGeo = new THREE.CylinderGeometry(radiusMM * 0.98, radiusMM, heightMM, 6);
+                } else {
+                    baseGeo = new THREE.CylinderGeometry(radiusMM * 0.96, radiusMM, heightMM, 64);
+                }
+
+                const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+                baseMesh.name = 'PrintablePedestal';
+                baseMesh.position.set(0, -(heightMM / 2) + 0.35, 0);
+                rootGroup.add(baseMesh);
+            }
+
+            return rootGroup;
+        }
+
+        function updateUIState() {
+            const hasModel = Boolean(currentRawGlbUrl);
+            const hasCached = Boolean(cachedGltfScene);
+
+            if (!hasModel && !isModelLoading) {
+                setCenterOverlay('empty');
+            }
+
+            screenshotBtn.disabled = !hasModel || isModelLoading;
+            downloadGlbBtn.disabled = !hasModel;
+            downloadGlbBaseBtn.disabled = !hasCached;
+            downloadStlResinaBtn.disabled = !hasCached;
+
+            if (!hasCached) {
+                meshHealthBadge.textContent = isModelLoading ? '⏳ Analitzant malla...' : 'Sense model carregat';
+                meshHealthBadge.style.color = isModelLoading ? '#60a5fa' : '#9ca3af';
+                repairMeshBtn.disabled = true;
+            } else {
+                const holes = checkMeshWatertight(cachedGltfScene);
+                if (holes === 0) {
+                    meshHealthBadge.textContent = '✅ Malla estanca (0 forats)';
+                    meshHealthBadge.style.color = '#34d399';
+                    repairMeshBtn.disabled = true;
+                } else {
+                    meshHealthBadge.textContent = `⚠️ ${holes} arestes obertes`;
+                    meshHealthBadge.style.color = '#fbbf24';
+                    repairMeshBtn.disabled = false;
+                }
+            }
+        }
+
+        function composeSceneFromCache() {
+            updateUIState();
+            if (!cachedGltfScene) return;
+
+            const assembledGroup = buildScaledAssembly(cachedGltfScene);
+
+            const exporter = new GLTFExporter();
+            exporter.parse(assembledGroup, (glbBuffer) => {
+                if (activeComposedUrl) URL.revokeObjectURL(activeComposedUrl);
+                const blob = new Blob([glbBuffer], { type: 'model/gltf-binary' });
+                activeComposedUrl = URL.createObjectURL(blob);
+                viewer.src = activeComposedUrl;
+                isModelLoading = false;
+                setCenterOverlay('hidden');
+                updateUIState();
+            }, (err) => {
+                console.error('Error muntant escena:', err);
+                viewer.src = currentRawGlbUrl;
+                isModelLoading = false;
+                setCenterOverlay('hidden');
+                updateUIState();
+            }, { binary: true });
+        }
+
+        function scheduleRebuild() {
+            clearTimeout(rebuildTimeout);
+            rebuildTimeout = setTimeout(() => composeSceneFromCache(), 50);
+        }
+
+        function applyFeetAutoCenter() {
+            const clampedX = Math.max(-0.4, Math.min(0.4, cachedFeetOffset.x));
+            const clampedZ = Math.max(-0.4, Math.min(0.4, cachedFeetOffset.z));
+            baseOffsetXSlider.value = clampedX.toFixed(2);
+            offsetXLabel.textContent = `${Math.round(clampedX * 100)}%`;
+            baseOffsetZSlider.value = clampedZ.toFixed(2);
+            offsetZLabel.textContent = `${Math.round(clampedZ * 100)}%`;
+        }
+
+        async function loadAndRenderModel(rawUrl, filename = '') {
+            if (!rawUrl) {
+                currentRawGlbUrl = '';
+                currentFilename = '';
+                cachedGltfScene = null;
+                isModelLoading = false;
+                viewer.src = '';
+                setCenterOverlay('empty');
+                updateUIState();
+                return;
+            }
+
+            currentRawGlbUrl = rawUrl;
+            currentFilename = filename || 'miniatura.glb';
+            cachedGltfScene = null;
+            isModelLoading = true;
+            viewer.src = '';
+            setCenterOverlay('loading', `Carregant ${formatName(currentFilename)}...`);
+            updateUIState();
+
+            const loader = new GLTFLoader();
+            loader.load(rawUrl, (gltf) => {
+                setCenterOverlay('loading', 'Processant geometria i base...');
+                cachedGltfScene = gltf.scene;
+                cachedFeetOffset = computeFeetCenterOffset(cachedGltfScene);
+                applyFeetAutoCenter();
+                composeSceneFromCache();
+            }, (xhr) => {
+                if (xhr.total > 0) {
+                    const pct = Math.round((xhr.loaded / xhr.total) * 100);
+                    setCenterOverlay('loading', `Carregant miniatura (${pct}%)...`);
+                }
+            }, (err) => {
+                console.error('Error carregant GLB:', err);
+                isModelLoading = false;
+                setCenterOverlay('hidden');
+                meshHealthBadge.textContent = '⚠️ Vista directa';
+                viewer.src = rawUrl;
+                updateUIState();
+            });
+        }
+
+        function applyBackground(val) {
+            currentBgImageObj = null;
+            container.style.backgroundImage = 'none';
+            container.style.backgroundColor = '#0f1115';
+
+            if (val.startsWith('color:')) {
+                container.style.backgroundColor = val.replace('color:', '');
+            } else if (val.startsWith('gradient:')) {
+                container.style.backgroundImage = val.replace('gradient:', '');
+            } else if (val.startsWith('img:')) {
+                const imgUrl = val.replace('img:', '');
+                container.style.backgroundImage = `url("${imgUrl}")`;
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => { currentBgImageObj = img; };
+                img.src = imgUrl;
+            }
+        }
+
+        async function loadModels() {
+            const apiUrl = `https://api.github.com/repos/${USER}/${REPO}/contents/${FOLDER_GLB}?ref=${BRANCH}`;
+            try {
+                const response = await fetch(apiUrl);
+                if (!response.ok) throw new Error('Error de xarxa amb GitHub');
+                const files = await response.json();
+
+                const glbFiles = files.filter(file => file.name.toLowerCase().endsWith('.glb'));
+                select.innerHTML = '';
+
+                const placeholderOpt = document.createElement('option');
+                placeholderOpt.value = '';
+                placeholderOpt.textContent = '— Tria una miniatura —';
+                placeholderOpt.selected = true;
+                select.appendChild(placeholderOpt);
+
+                glbFiles.forEach(file => {
+                    const option = document.createElement('option');
+                    option.value = `https://raw.githubusercontent.com/${USER}/${REPO}/${BRANCH}/${FOLDER_GLB}/${encodeURIComponent(file.name)}`;
+                    option.dataset.filename = file.name;
+                    option.textContent = formatName(file.name);
+                    select.appendChild(option);
+                });
+
+                if (glbFiles.length === 0) placeholderOpt.textContent = 'Cap arxiu .glb trobat';
+            } catch (error) {
+                console.error(error);
+                select.innerHTML = '<option value="">Error carregant de GitHub</option>';
+            } finally {
+                updateUIState();
+            }
+        }
+
+        async function loadGitHubBackgrounds() {
+            const apiUrl = `https://api.github.com/repos/${USER}/${REPO}/contents/${FOLDER_FONS}?ref=${BRANCH}`;
+            try {
+                const response = await fetch(apiUrl);
+                if (!response.ok) return;
+                const files = await response.json();
+                const imgFiles = files.filter(f => /\.(jpg|jpeg|png|webp)$/i.test(f.name));
+
+                if (imgFiles.length > 0) {
+                    const ghBgGroup = document.createElement('optgroup');
+                    ghBgGroup.label = 'Fons del repositori';
+                    imgFiles.forEach(file => {
+                        const option = document.createElement('option');
+                        const rawUrl = `https://raw.githubusercontent.com/${USER}/${REPO}/${BRANCH}/${FOLDER_FONS}/${encodeURIComponent(file.name)}`;
+                        option.value = `img:${rawUrl}`;
+                        option.textContent = `🖼️ ${formatName(file.name)}`;
+                        ghBgGroup.appendChild(option);
+                    });
+                    bgSelect.appendChild(ghBgGroup);
+                }
+            } catch (e) {}
+        }
+
+        function loadLocalFile(file) {
+            if (!file || IS_SINGLE_MODEL_MODE) return;
+            const blobUrl = URL.createObjectURL(file);
+            localObjectUrls.push(blobUrl);
+
+            let localGroup = document.getElementById('localOptGroup');
+            if (!localGroup) {
+                localGroup = document.createElement('optgroup');
+                localGroup.id = 'localOptGroup';
+                localGroup.label = 'Arxius carregats';
+                if (select.options.length > 0 && select.options[0].value === '') {
+                    select.insertBefore(localGroup, select.options[0].nextSibling);
+                } else {
+                    select.prepend(localGroup);
+                }
+            }
+
+            const option = document.createElement('option');
+            option.value = blobUrl;
+            option.dataset.filename = file.name;
+            option.textContent = `📁 ${formatName(file.name)}`;
+            localGroup.appendChild(option);
+
+            select.value = blobUrl;
+            loadAndRenderModel(blobUrl, file.name);
+        }
+
+        function loadLocalBackground(file) {
+            if (!file) return;
+            const blobUrl = URL.createObjectURL(file);
+            localObjectUrls.push(blobUrl);
+
+            let customBgGroup = document.getElementById('customBgGroup');
+            if (!customBgGroup) {
+                customBgGroup = document.createElement('optgroup');
+                customBgGroup.id = 'customBgGroup';
+                customBgGroup.label = 'Els meus fons';
+                bgSelect.appendChild(customBgGroup);
+            }
+
+            const option = document.createElement('option');
+            option.value = `img:${blobUrl}`;
+            option.textContent = `🖼️ ${formatName(file.name)}`;
+            customBgGroup.appendChild(option);
+
+            bgSelect.value = option.value;
+            applyBackground(option.value);
+        }
+
+        sizeCards.forEach(card => {
+            card.addEventListener('click', () => {
+                sizeCards.forEach(c => c.classList.remove('active'));
+                card.classList.add('active');
+                activeSizeKey = card.dataset.size;
+                targetMiniHeightMM = SIZE_PRESETS[activeSizeKey].miniH;
+                figureHeightSlider.value = targetMiniHeightMM;
+                customHeightLabel.textContent = `${targetMiniHeightMM} mm`;
+                composeSceneFromCache();
+            });
+        });
+
+        shapePills.forEach(pill => {
+            pill.addEventListener('click', () => {
+                shapePills.forEach(p => p.classList.remove('active'));
+                pill.classList.add('active');
+                activeBaseShape = pill.dataset.shape;
+                composeSceneFromCache();
+            });
+        });
+
+        figureHeightSlider.addEventListener('input', (e) => {
+            targetMiniHeightMM = parseInt(e.target.value, 10);
+            customHeightLabel.textContent = `${targetMiniHeightMM} mm`;
+            scheduleRebuild();
+        });
+
+        baseOffsetXSlider.addEventListener('input', (e) => {
+            offsetXLabel.textContent = `${Math.round(parseFloat(e.target.value) * 100)}%`;
+            scheduleRebuild();
+        });
+
+        baseOffsetZSlider.addEventListener('input', (e) => {
+            offsetZLabel.textContent = `${Math.round(parseFloat(e.target.value) * 100)}%`;
+            scheduleRebuild();
+        });
+
+        autoCenterFeetBtn.addEventListener('click', () => {
+            applyFeetAutoCenter();
+            composeSceneFromCache();
+        });
+
+        repairMeshBtn.addEventListener('click', repairCurrentModel);
+
+        select.addEventListener('change', (e) => {
+            const opt = select.options[select.selectedIndex];
+            loadAndRenderModel(e.target.value, opt?.dataset?.filename || '');
+        });
+        bgSelect.addEventListener('change', (e) => applyBackground(e.target.value));
+
+        uploadGlbBtn.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files.length > 0) {
+                Array.from(e.target.files).forEach(f => loadLocalFile(f));
+                fileInput.value = '';
+            }
+        });
+
+        uploadBgBtn.addEventListener('click', () => bgFileInput.click());
+        bgFileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                loadLocalBackground(e.target.files[0]);
+                bgFileInput.value = '';
+            }
+        });
+
+        container.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            if (!IS_SINGLE_MODEL_MODE) {
+                container.classList.add('drag-over');
+            }
+        });
+        container.addEventListener('dragleave', () => container.classList.remove('drag-over'));
+        container.addEventListener('drop', (e) => {
+            e.preventDefault();
+            container.classList.remove('drag-over');
+            const files = e.dataTransfer.files;
+            if (!files) return;
+            Array.from(files).forEach(file => {
+                if (/\.(glb|gltf)$/i.test(file.name) && !IS_SINGLE_MODEL_MODE) loadLocalFile(file);
+                else if (/\.(jpg|jpeg|png|webp)$/i.test(file.name)) loadLocalBackground(file);
+            });
+        });
+
+        exposureSlider.addEventListener('input', (e) => {
+            viewer.exposure = parseFloat(e.target.value);
+            exposureVal.textContent = parseFloat(e.target.value).toFixed(1);
+        });
+
+        autoRotate.addEventListener('change', (e) => {
+            if (e.target.checked) viewer.setAttribute('auto-rotate', '');
+            else viewer.removeAttribute('auto-rotate');
+        });
+
+        screenshotBtn.addEventListener('click', async () => {
+            if (!currentRawGlbUrl) return;
+            const modelBlob = await viewer.toBlob({ idealAspect: true });
+            const modelImg = new Image();
+            const modelUrl = URL.createObjectURL(modelBlob);
+
+            modelImg.onload = () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = modelImg.width;
+                canvas.height = modelImg.height;
+                const ctx = canvas.getContext('2d');
+
+                const bgVal = bgSelect.value;
+                if (bgVal.startsWith('color:')) {
+                    ctx.fillStyle = bgVal.replace('color:', '');
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                } else if (bgVal.startsWith('gradient:')) {
+                    const grad = ctx.createRadialGradient(
+                        canvas.width / 2, canvas.height / 2, canvas.width * 0.05,
+                        canvas.width / 2, canvas.height / 2, canvas.width * 0.7
+                    );
+                    if (bgVal.includes('#2d3748')) { grad.addColorStop(0, '#2d3748'); grad.addColorStop(1, '#0f172a'); }
+                    else if (bgVal.includes('#4a3525')) { grad.addColorStop(0, '#4a3525'); grad.addColorStop(1, '#1a120b'); }
+                    else if (bgVal.includes('#1e3a2f')) { grad.addColorStop(0, '#1e3a2f'); grad.addColorStop(1, '#091510'); }
+                    else { grad.addColorStop(0, '#232733'); grad.addColorStop(1, '#0f1115'); }
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                } else if (bgVal.startsWith('img:') && currentBgImageObj) {
+                    const imgRatio = currentBgImageObj.width / currentBgImageObj.height;
+                    const canvasRatio = canvas.width / canvas.height;
+                    let drawW, drawH, offsetX, offsetY;
+                    if (imgRatio > canvasRatio) {
+                        drawH = canvas.height;
+                        drawW = canvas.height * imgRatio;
+                        offsetX = (canvas.width - drawW) / 2;
+                        offsetY = 0;
+                    } else {
+                        drawW = canvas.width;
+                        drawH = canvas.width / imgRatio;
+                        offsetX = 0;
+                        offsetY = (canvas.height - drawH) / 2;
+                    }
+                    ctx.drawImage(currentBgImageObj, offsetX, offsetY, drawW, drawH);
+                }
+
+                ctx.drawImage(modelImg, 0, 0);
+                URL.revokeObjectURL(modelUrl);
+
+                canvas.toBlob((finalBlob) => {
+                    const finalUrl = URL.createObjectURL(finalBlob);
+                    const a = document.createElement('a');
+                    const baseName = formatName(currentFilename || 'miniatura');
+                    a.href = finalUrl;
+                    a.download = `${baseName.toLowerCase().replace(/\s+/g, '_')}.png`;
+                    a.click();
+                    URL.revokeObjectURL(finalUrl);
+                }, 'image/png');
+            };
+            modelImg.src = modelUrl;
+        });
+
+        downloadGlbBtn.addEventListener('click', async () => {
+            if (!currentRawGlbUrl) return;
+
+            const originalText = downloadGlbBtn.innerHTML;
+            downloadGlbBtn.innerHTML = '⏳...';
+            downloadGlbBtn.disabled = true;
+
+            try {
+                const response = await fetch(currentRawGlbUrl);
+                if (!response.ok) throw new Error('Error descarregant el GLB');
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = currentFilename || 'miniatura.glb';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+            } catch (error) {
+                console.error(error);
+                alert("No s'ha pogut descarregar l'arxiu .glb");
+            } finally {
+                downloadGlbBtn.innerHTML = originalText;
+                downloadGlbBtn.disabled = false;
+            }
+        });
+
+        downloadGlbBaseBtn.addEventListener('click', () => {
+            if (!currentRawGlbUrl || !activeComposedUrl) return;
+
+            const rawFilename = currentFilename || 'miniatura.glb';
+            const outName = rawFilename.replace(/\.(glb|gltf)$/i, `_amb_base.glb`);
+
+            const a = document.createElement('a');
+            a.href = activeComposedUrl;
+            a.download = outName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+        });
+
+        downloadStlResinaBtn.addEventListener('click', () => {
+            if (!cachedGltfScene) return;
+            const preset = SIZE_PRESETS[activeSizeKey];
+            const assembledGroup = buildScaledAssembly(cachedGltfScene);
+
+            const cleanPrintGroup = new THREE.Group();
+            assembledGroup.updateMatrixWorld(true);
+
+            assembledGroup.traverse((child) => {
+                if (child.isMesh && child.geometry) {
+                    const repaired = analyzeAndRepairGeometry(child.geometry, true);
+                    let geom = repaired.geom;
+                    geom.applyMatrix4(child.matrixWorld);
+                    geom.deleteAttribute('uv');
+                    geom.deleteAttribute('color');
+                    geom = mergeVertices(geom, 1e-4);
+                    geom.computeVertexNormals();
+                    cleanPrintGroup.add(new THREE.Mesh(geom));
+                }
+            });
+
+            cleanPrintGroup.rotation.x = Math.PI / 2;
+            cleanPrintGroup.updateMatrixWorld(true);
+
+            const stlExporter = new STLExporter();
+            const stlBuffer = stlExporter.parse(cleanPrintGroup, { binary: true });
+
+            const rawName = currentFilename || 'miniatura.glb';
+            const baseTag = activeBaseShape !== 'none' ? `_base${preset.baseD}mm` : '_sensebase';
+            const outFilename = rawName.replace(/\.(glb|gltf)$/i, `_${activeSizeKey}_${targetMiniHeightMM}mm${baseTag}.stl`);
+
+            const blob = new Blob([stlBuffer], { type: 'application/octet-stream' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = outFilename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(a.href);
+        });
+
+        fullscreenBtn.addEventListener('click', () => {
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+            else document.exitFullscreen();
+        });
+
+        window.addEventListener('beforeunload', () => {
+            localObjectUrls.forEach(url => URL.revokeObjectURL(url));
+            if (activeComposedUrl) URL.revokeObjectURL(activeComposedUrl);
+        });
+
+        // --- INICIALITZACIÓ ---
+        applyBackground(bgSelect.value);
+        loadGitHubBackgrounds();
+
+        if (IS_SINGLE_MODEL_MODE) {
+            // Mode bloquejat a una única miniatura: amaguem desplegable i botó de càrrega
+            select.style.display = 'none';
+            uploadGlbBtn.style.display = 'none';
+            fixedModelTitle.style.display = 'block';
+            fixedModelTitle.textContent = `🎲 ${formatName(ACTIVE_FIXED_FILE)}`;
+
+            const directRawUrl = ACTIVE_FIXED_FILE.startsWith('http')
+                ? ACTIVE_FIXED_FILE
+                : `https://raw.githubusercontent.com/${USER}/${REPO}/${BRANCH}/${FOLDER_GLB}/${encodeURIComponent(ACTIVE_FIXED_FILE)}`;
+
+            loadAndRenderModel(directRawUrl, ACTIVE_FIXED_FILE);
+        } else {
+            updateUIState();
+            loadModels();
+        }
+    </script>
+</body>
+</html>
